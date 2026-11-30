@@ -144,6 +144,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 - [安装与运行](./docs/INSTALLATION.md)：一键安装脚本、环境要求、数据库、配置、启动和构建命令。
 - [数据库说明](./docs/DATABASE.md)：表结构、表间关系、积分与级联删除约定和建表脚本。
 - [接口文档](./docs/API.md)：认证、个人资料、课程、测试、讨论、排行榜、通知、资源和管理员接口。
+- [后端维护指南](./docs/BACKEND.md)：后端分层、认证上下文、小组任务结算及扩展和测试约定。
 - [部署文档](./docs/DEPLOYMENT.md)：前端构建产物托管与 Nginx 反向代理配置。
 - [后端类图](./docs/CLASS_DIAGRAM.puml)：controller / service / mapper / entity 分层与领域实体关系（[渲染 PNG](./docs/CLASS_DIAGRAM.png)）。
 - [第三方组件许可声明](./THIRD_PARTY_NOTICES.md)：前后端依赖许可证清单、需特别注意的条款与分发核对清单。

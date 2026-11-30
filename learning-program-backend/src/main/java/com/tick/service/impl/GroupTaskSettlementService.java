@@ -52,6 +52,10 @@ public class GroupTaskSettlementService {
         this.notificationService = notificationService;
     }
 
+    /**
+     * 结算账号当前可见的已完成任务。完成台账的唯一键是幂等门闩：
+     * 只有首次插入成功才发积分和通知，重复触发时直接跳过奖励。
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void settleForAccount(Integer accountId) {
         List<StudyGroupMember> memberships = memberQuery.membershipsOf(accountId);
