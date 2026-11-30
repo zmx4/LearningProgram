@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Check, UserFilled } from '@element-plus/icons-vue'
 import { get } from '@/net'
+import { avatarUrl } from '@/utils/profile'
 
 interface MemberTaskItem {
   id: number
@@ -32,6 +33,7 @@ interface MemberDetail {
   bio: string
   role: string
   joinedAt: string
+  avatar?: string | null
   tasks: MemberTaskStatus[]
 }
 
@@ -107,9 +109,15 @@ onMounted(loadDetail)
 
     <template v-else-if="detail">
       <section class="profile-card">
-        <div class="profile-avatar">
+        <el-avatar
+            class="profile-avatar"
+            :size="64"
+            :src="detail.avatar ? avatarUrl(detail.accountId, detail.avatar) : ''"
+            fit="cover"
+            aria-hidden="true"
+        >
           <el-icon><UserFilled /></el-icon>
-        </div>
+        </el-avatar>
         <div class="profile-info">
           <div class="profile-name">
             <h3>{{ detail.username || t('groups.unknownUser') }}</h3>

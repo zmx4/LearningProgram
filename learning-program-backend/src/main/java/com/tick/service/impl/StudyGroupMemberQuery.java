@@ -5,6 +5,7 @@ import com.tick.entity.dto.Account;
 import com.tick.entity.dto.StudyGroupMember;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.service.AccountService;
+import com.tick.service.AvatarService;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -22,10 +23,13 @@ import java.util.stream.Collectors;
 public class StudyGroupMemberQuery {
     private final StudyGroupMemberMapper memberMapper;
     private final AccountService accountService;
+    private final AvatarService avatarService;
 
-    public StudyGroupMemberQuery(StudyGroupMemberMapper memberMapper, AccountService accountService) {
+    public StudyGroupMemberQuery(StudyGroupMemberMapper memberMapper, AccountService accountService,
+                                 AvatarService avatarService) {
         this.memberMapper = memberMapper;
         this.accountService = accountService;
+        this.avatarService = avatarService;
     }
 
     public StudyGroupMember membership(Integer groupId, Integer accountId) {
@@ -72,14 +76,23 @@ public class StudyGroupMemberQuery {
     }
 
     public Map<Integer, String> usernames(Collection<Integer> accountIds) {
+        return accounts(accountIds).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getUsername()));
+    }
+
+    public Map<Integer, Account> accounts(Collection<Integer> accountIds) {
         Set<Integer> ids = accountIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<Integer, String> names = new HashMap<>();
+        Map<Integer, Account> accounts = new HashMap<>();
         for (Account account : accountService.listByIds(ids)) {
-            names.put(account.getId(), account.getUsername());
+            accounts.put(account.getId(), account);
         }
-        return names;
+        return accounts;
+    }
+
+    public String avatar(Account account) {
+        return account != null && avatarService.enabled() ? account.getAvatar() : null;
     }
 }

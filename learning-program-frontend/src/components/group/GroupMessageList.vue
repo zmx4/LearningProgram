@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChatDotRound, UserFilled } from '@element-plus/icons-vue'
 import GroupTaskCard from './GroupTaskCard.vue'
 import type { GroupMessage, GroupTask, TaskItem } from '@/types/group'
+import { avatarUrl } from '@/utils/profile'
 
 const props = defineProps<{
   messages: GroupMessage[]
@@ -76,9 +77,15 @@ defineExpose({ scrollToBottom })
             class="message-row"
             :class="{ own: view.message.accountId === myId }"
         >
-          <div class="message-avatar" aria-hidden="true">
+          <el-avatar
+              class="message-avatar"
+              :size="34"
+              :src="view.message.avatar ? avatarUrl(view.message.accountId, view.message.avatar) : ''"
+              fit="cover"
+              aria-hidden="true"
+          >
             <el-icon><UserFilled /></el-icon>
-          </div>
+          </el-avatar>
           <div class="message-bubble-wrap">
             <div class="message-sender">
               <span>{{ view.message.username || t('groups.unknownUser') }}</span>

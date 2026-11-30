@@ -126,7 +126,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         notifyTaskPublished(groupId, accountId, title);
         eventPublisher.publishEvent(new GroupTaskPublishedEvent(groupId, message.getId()));
         Account account = accountService.getById(accountId);
-        return toMessageVO(message, account == null ? null : account.getUsername(), self.getRole());
+        return toMessageVO(message, account, self.getRole());
     }
 
     @Override
@@ -264,7 +264,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                 account == null ? null : account.getUsername(),
                 account == null ? null : account.getEmail(),
                 account == null ? null : account.getBio(),
-                target.getRole(), target.getJoinedAt(), taskStatuses);
+                target.getRole(), target.getJoinedAt(), taskStatuses, memberQuery.avatar(account));
     }
 
     private void notifyTaskPublished(Integer groupId, Integer publisherId, String title) {
@@ -462,15 +462,16 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         return trimmed;
     }
 
-    private GroupMessageVO toMessageVO(StudyGroupMessage message, String username, String role) {
+    private GroupMessageVO toMessageVO(StudyGroupMessage message, Account account, String role) {
         return new GroupMessageVO(
                 message.getId(),
                 message.getAccountId(),
-                username,
+                account == null ? null : account.getUsername(),
                 role,
                 message.getType(),
                 message.getTitle(),
                 message.getContent(),
-                message.getCreatedAt());
+                message.getCreatedAt(),
+                memberQuery.avatar(account));
     }
 }

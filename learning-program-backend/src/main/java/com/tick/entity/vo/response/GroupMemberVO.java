@@ -17,4 +17,5 @@ public class GroupMemberVO {
     private String username;
     private String role;
     private LocalDateTime joinedAt;
+    private String avatar;
 }

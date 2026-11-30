@@ -2,6 +2,7 @@ package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.tick.entity.dto.Account;
 import com.tick.entity.dto.GroupMemberVisit;
 import com.tick.entity.dto.StudyGroup;
 import com.tick.entity.dto.StudyGroupMember;
@@ -160,15 +161,22 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
         recordVisit(groupId, accountId);
         eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
         List<StudyGroupMember> members = memberQuery.membersOf(groupId);
-        Map<Integer, String> names = memberQuery.usernames(members.stream().map(StudyGroupMember::getAccountId).toList());
+        Map<Integer, Account> accounts = memberQuery.accounts(
+                members.stream().map(StudyGroupMember::getAccountId).toList());
         List<GroupMemberVO> memberVOs = members.stream()
-                .map(member -> new GroupMemberVO(
-                        member.getAccountId(),
-                        names.get(member.getAccountId()),
-                        member.getRole(),
-                        member.getJoinedAt()))
+                .map(member -> {
+                    Account account = accounts.get(member.getAccountId());
+                    return new GroupMemberVO(
+                            member.getAccountId(),
+                            account == null ? null : account.getUsername(),
+                            member.getRole(),
+                            member.getJoinedAt(),
+                            memberQuery.avatar(account));
+                })
                 .toList();
-        StudyGroupVO groupVO = toVO(group, self.getRole(), names.get(group.getOwnerId()), members.size());
+        Account owner = accounts.get(group.getOwnerId());
+        StudyGroupVO groupVO = toVO(group, self.getRole(),
+                owner == null ? null : owner.getUsername(), members.size());
         return new StudyGroupDetailVO(groupVO, memberVOs);
     }
 
@@ -183,10 +191,11 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                         .orderByDesc(StudyGroupMessage::getId)
                         .last("LIMIT " + MESSAGE_LIMIT));
         Collections.reverse(recent);
-        Map<Integer, String> names = memberQuery.usernames(recent.stream().map(StudyGroupMessage::getAccountId).toList());
+        Map<Integer, Account> accounts = memberQuery.accounts(
+                recent.stream().map(StudyGroupMessage::getAccountId).toList());
         Map<Integer, String> roles = memberQuery.memberRoles(groupId);
         return recent.stream()
-                .map(message -> toMessageVO(message, names.get(message.getAccountId()),
+                .map(message -> toMessageVO(message, accounts.get(message.getAccountId()),
                         roles.get(message.getAccountId())))
                 .toList();
     }
@@ -199,7 +208,7 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
         }
         String content = normalizeContent(vo == null ? null : vo.getContent());
         StudyGroupMessage message = saveMessage(groupId, accountId, StudyGroupMessage.TYPE_TEXT, null, content);
-        return toMessageVO(message, memberQuery.usernames(List.of(accountId)).get(accountId), self.getRole());
+        return toMessageVO(message, memberQuery.accounts(List.of(accountId)).get(accountId), self.getRole());
     }
 
     @Override
@@ -319,15 +328,16 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                 group.getCreatedAt());
     }
 
-    private GroupMessageVO toMessageVO(StudyGroupMessage message, String username, String role) {
+    private GroupMessageVO toMessageVO(StudyGroupMessage message, Account account, String role) {
         return new GroupMessageVO(
                 message.getId(),
                 message.getAccountId(),
-                username,
+                account == null ? null : account.getUsername(),
                 role,
                 message.getType(),
                 message.getTitle(),
                 message.getContent(),
-                message.getCreatedAt());
+                message.getCreatedAt(),
+                memberQuery.avatar(account));
     }
 }

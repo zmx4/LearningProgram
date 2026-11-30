@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { User, UserFilled } from '@element-plus/icons-vue'
 import type { GroupMember } from '@/types/group'
+import { avatarUrl } from '@/utils/profile'
 
 const props = defineProps<{
   members: GroupMember[]
@@ -37,9 +38,15 @@ function formatDate(value: string) {
           :class="{ owner: member.role === 'owner', 'is-me': member.accountId === myId }"
       >
         <button class="member-open" type="button" @click="emit('openMember', member)">
-          <span class="member-avatar" aria-hidden="true">
+          <el-avatar
+              class="member-avatar"
+              :size="32"
+              :src="member.avatar ? avatarUrl(member.accountId, member.avatar) : ''"
+              fit="cover"
+              aria-hidden="true"
+          >
             <el-icon><UserFilled /></el-icon>
-          </span>
+          </el-avatar>
           <span class="member-info">
             <span class="member-name">
               <span>{{ member.username || t('groups.unknownUser') }}</span>

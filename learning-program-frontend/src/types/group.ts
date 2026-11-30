@@ -17,6 +17,7 @@ export interface GroupMember {
   username: string
   role: string
   joinedAt: string
+  avatar?: string | null
 }
 
 export interface GroupDetail {
@@ -33,6 +34,7 @@ export interface GroupMessage {
   title: string | null
   content: string
   createdAt: string
+  avatar?: string | null
 }
 
 export type TaskItemType = 'course' | 'resource' | 'member_visit' | 'text' | 'word_test' | 'question_set'

@@ -9,6 +9,7 @@ import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.service.AccountService;
+import com.tick.service.AvatarService;
 import com.tick.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,7 +33,8 @@ class StudyGroupServiceImplTest {
     private final StudyGroupMemberMapper memberMapper = mock(StudyGroupMemberMapper.class);
 
     private StudyGroupServiceImpl service() {
-        return service(new StudyGroupMemberQuery(memberMapper, mock(AccountService.class)));
+        return service(new StudyGroupMemberQuery(
+                memberMapper, mock(AccountService.class), mock(AvatarService.class)));
     }
 
     private StudyGroupServiceImpl service(StudyGroupMemberQuery memberQuery) {

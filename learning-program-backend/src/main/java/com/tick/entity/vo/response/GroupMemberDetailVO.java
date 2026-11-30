@@ -21,6 +21,7 @@ public class GroupMemberDetailVO {
     private String role;
     private LocalDateTime joinedAt;
     private List<TaskStatus> tasks;
+    private String avatar;
 
     /**
      * 成员在单个学习任务上的完成情况汇总；items 中 myCompleted 表示该成员是否完成该项。
