@@ -40,6 +40,9 @@ public class JwtUtils {
     @Resource
     StringRedisTemplate template;
 
+    /**
+     * 校验 Bearer token 后将其加入黑名单；已经过期或格式/签名无效的令牌不能被注销。
+     */
     public boolean invalidateToken(String headerToken) {
         String token = this.convertToken(headerToken);
         if (token == null) {
@@ -56,6 +59,9 @@ public class JwtUtils {
         }
     }
 
+    /**
+     * 将令牌 ID 写入 Redis 黑名单，并让黑名单记录与令牌剩余有效期同时过期。
+     */
     public boolean deleteToken(String uuid, Date expiration) {
         if (this.isInvalidToken(uuid)) {
             return false;
@@ -70,6 +76,9 @@ public class JwtUtils {
         return template.hasKey(Const.JWT_BLACK_LIST + token);
     }
 
+    /**
+     * 验证请求头中的 JWT，并检查登出黑名单；缺少 Bearer token、验证失败或已失效时返回 {@code null}。
+     */
     public DecodedJWT resolveJwt(String headerToken) {
         String token = this.convertToken(headerToken);
         if (token == null) {
@@ -91,6 +100,7 @@ public class JwtUtils {
         }
     }
 
+    /** 签发包含账号标识、用户名、角色和过期时间的 JWT。 */
     public String createJwt(UserDetails details, int id, String username) {
         Algorithm algorithm = Algorithm.HMAC256(key);
         Date expire = this.expireTime();
@@ -104,6 +114,7 @@ public class JwtUtils {
                 .sign(algorithm);
     }
 
+    /** 按配置的小时数计算令牌过期时刻。 */
     public Date expireTime() {
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.HOUR, expire);

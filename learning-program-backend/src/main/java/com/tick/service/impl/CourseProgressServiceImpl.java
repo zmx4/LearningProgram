@@ -89,6 +89,9 @@ public class CourseProgressServiceImpl extends ServiceImpl<CourseProgressMapper,
         this.eventPublisher = eventPublisher;
     }
 
+    /**
+     * 汇总课程及账号进度；accountId 为空时按游客模式返回课程列表和零学习时长。
+     */
     @Override
     public CourseProgressOverviewVO getOverview(Integer accountId) {
         List<Course> courses = courseMapper.selectList(new LambdaQueryWrapper<Course>()
@@ -122,6 +125,7 @@ public class CourseProgressServiceImpl extends ServiceImpl<CourseProgressMapper,
         return new CourseProgressOverviewVO(new CourseProgressSummaryVO(ongoing, completed, weeklySeconds), items);
     }
 
+    /** 课程不存在时返回 {@code null}，供调用方转换为对应的未找到响应。 */
     @Override
     public CourseDetailVO getCourseDetail(Integer courseId) {
         Course course = courseId == null ? null : courseMapper.selectById(courseId);
@@ -174,6 +178,7 @@ public class CourseProgressServiceImpl extends ServiceImpl<CourseProgressMapper,
         return new CourseQuestionSetVO(set.getId(), set.getTitle(), set.getDescription(), (int) questionCount);
     }
 
+    /** 只按当前课程的章节统计已学进度，忽略不属于该课程的历史进度记录。 */
     @Override
     public CourseStudyProgressVO getCourseProgress(Integer accountId, Integer courseId) {
         Course course = courseId == null ? null : courseMapper.selectById(courseId);
@@ -194,6 +199,10 @@ public class CourseProgressServiceImpl extends ServiceImpl<CourseProgressMapper,
                 statusOf(studiedIds.size(), chapterIds.size()), studiedIds);
     }
 
+    /**
+     * 校验章节归属后记录一次学习流水，并更新章节进度和课程完成奖励。
+     * 客户端上报时长会限制在 0 到 {@value #MAX_REPORT_SECONDS} 秒；学习事件在事务提交后用于小组任务结算。
+     */
     @Override
     @Transactional
     @Monitored(slowThresholdMillis = 800)
