@@ -5,18 +5,24 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.tick.entity.dto.Account;
 import com.tick.entity.dto.GroupMemberVisit;
 import com.tick.entity.dto.StudyGroup;
+import com.tick.entity.dto.StudyGroupJoinRequest;
 import com.tick.entity.dto.StudyGroupMember;
 import com.tick.entity.dto.StudyGroupMessage;
 import com.tick.entity.vo.request.GroupMessageCreateVO;
 import com.tick.entity.vo.request.StudyGroupCreateVO;
 import com.tick.entity.vo.request.StudyGroupJoinVO;
+import com.tick.entity.vo.request.StudyGroupSettingsUpdateVO;
+import com.tick.entity.vo.response.GroupJoinRequestVO;
+import com.tick.entity.vo.response.GroupJoinResultVO;
 import com.tick.entity.vo.response.GroupMemberVO;
 import com.tick.entity.vo.response.GroupMessageVO;
+import com.tick.entity.vo.response.PublicGroupVO;
 import com.tick.entity.vo.response.StudyGroupDetailVO;
 import com.tick.entity.vo.response.StudyGroupVO;
 import com.tick.event.GroupLearningActivityEvent;
 import com.tick.exception.NotFoundException;
 import com.tick.mapper.GroupMemberVisitMapper;
+import com.tick.mapper.StudyGroupJoinRequestMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
@@ -32,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -44,6 +51,7 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
     private static final int MAX_NAME_LENGTH = 50;
     private static final int MAX_CONTENT_LENGTH = 2000;
     private static final int MESSAGE_LIMIT = 200;
+    private static final int PUBLIC_GROUP_LIMIT = 100;
     private static final int INVITE_CODE_LENGTH = 8;
     /** 去除易混淆字符的邀请码字母表 */
     private static final String INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -52,6 +60,7 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
     private final StudyGroupMemberMapper memberMapper;
     private final StudyGroupMessageMapper messageMapper;
     private final GroupMemberVisitMapper visitMapper;
+    private final StudyGroupJoinRequestMapper joinRequestMapper;
     private final StudyGroupMemberQuery memberQuery;
     private final NotificationService notificationService;
     private final ApplicationEventPublisher eventPublisher;
@@ -59,12 +68,14 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
     public StudyGroupServiceImpl(StudyGroupMemberMapper memberMapper,
                                  StudyGroupMessageMapper messageMapper,
                                  GroupMemberVisitMapper visitMapper,
+                                 StudyGroupJoinRequestMapper joinRequestMapper,
                                  StudyGroupMemberQuery memberQuery,
                                  NotificationService notificationService,
                                  ApplicationEventPublisher eventPublisher) {
         this.memberMapper = memberMapper;
         this.messageMapper = messageMapper;
         this.visitMapper = visitMapper;
+        this.joinRequestMapper = joinRequestMapper;
         this.memberQuery = memberQuery;
         this.notificationService = notificationService;
         this.eventPublisher = eventPublisher;
@@ -93,6 +104,47 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
     }
 
     @Override
+    public List<PublicGroupVO> listPublicGroups(Integer accountId, String keyword) {
+        LambdaQueryWrapper<StudyGroup> wrapper = new LambdaQueryWrapper<StudyGroup>()
+                .eq(StudyGroup::getPublicVisible, true)
+                .orderByDesc(StudyGroup::getCreatedAt)
+                .last("LIMIT " + PUBLIC_GROUP_LIMIT);
+        String trimmed = keyword == null ? "" : keyword.trim();
+        if (!trimmed.isEmpty()) {
+            wrapper.like(StudyGroup::getName, trimmed);
+        }
+        List<StudyGroup> groups = list(wrapper);
+        if (groups.isEmpty()) {
+            return List.of();
+        }
+        List<Integer> groupIds = groups.stream().map(StudyGroup::getId).toList();
+        Map<Integer, Long> memberCounts = memberQuery.memberCounts(groupIds);
+        Map<Integer, String> ownerNames = memberQuery.usernames(groups.stream().map(StudyGroup::getOwnerId).toList());
+        Set<Integer> joinedGroupIds = memberQuery.membershipsOf(accountId).stream()
+                .map(StudyGroupMember::getGroupId)
+                .collect(Collectors.toSet());
+        Set<Integer> pendingGroupIds = joinRequestMapper.selectList(
+                        new LambdaQueryWrapper<StudyGroupJoinRequest>()
+                                .eq(StudyGroupJoinRequest::getAccountId, accountId)
+                                .eq(StudyGroupJoinRequest::getStatus, StudyGroupJoinRequest.STATUS_PENDING))
+                .stream()
+                .map(StudyGroupJoinRequest::getGroupId)
+                .collect(Collectors.toSet());
+        return groups.stream()
+                .map(group -> new PublicGroupVO(
+                        group.getId(),
+                        group.getName(),
+                        group.getOwnerId(),
+                        ownerNames.get(group.getOwnerId()),
+                        memberCounts.getOrDefault(group.getId(), 0L).intValue(),
+                        Boolean.TRUE.equals(group.getJoinApproval()),
+                        group.getCreatedAt(),
+                        joinedGroupIds.contains(group.getId()),
+                        pendingGroupIds.contains(group.getId())))
+                .toList();
+    }
+
+    @Override
     @Transactional
     public StudyGroupVO createGroup(Integer accountId, StudyGroupCreateVO vo) {
         String name = normalizeName(vo == null ? null : vo.getName());
@@ -100,6 +152,8 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
         group.setName(name);
         group.setOwnerId(accountId);
         group.setInviteCode(generateInviteCode());
+        group.setPublicVisible(vo != null && Boolean.TRUE.equals(vo.getPublicVisible()));
+        group.setJoinApproval(vo != null && Boolean.TRUE.equals(vo.getJoinApproval()));
         group.setCreatedAt(LocalDateTime.now());
         save(group);
 
@@ -116,7 +170,7 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
 
     @Override
     @Transactional
-    public StudyGroupVO joinByCode(Integer accountId, StudyGroupJoinVO vo) {
+    public GroupJoinResultVO joinByCode(Integer accountId, StudyGroupJoinVO vo) {
         String code = vo == null || vo.getInviteCode() == null ? "" : vo.getInviteCode().trim().toUpperCase();
         if (code.isEmpty()) {
             throw new IllegalArgumentException("邀请码不能为空");
@@ -125,28 +179,171 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
         if (group == null) {
             throw new IllegalArgumentException("邀请码无效");
         }
-        StudyGroupMember existing = memberQuery.membership(group.getId(), accountId);
-        if (existing != null) {
+        return submitJoin(group, accountId);
+    }
+
+    @Override
+    @Transactional
+    public GroupJoinResultVO applyToGroup(Integer accountId, Integer groupId) {
+        StudyGroup group = getById(groupId);
+        if (group == null || !Boolean.TRUE.equals(group.getPublicVisible())) {
+            throw new NotFoundException("小组不存在或未公开");
+        }
+        return submitJoin(group, accountId);
+    }
+
+    /**
+     * 加入小组的统一入口：开启审核时只落一条待处理申请，否则直接写入成员表。
+     */
+    private GroupJoinResultVO submitJoin(StudyGroup group, Integer accountId) {
+        if (memberQuery.membership(group.getId(), accountId) != null) {
             throw new IllegalArgumentException("你已经在该小组中");
         }
-        StudyGroupMember member = new StudyGroupMember();
-        member.setGroupId(group.getId());
-        member.setAccountId(accountId);
-        member.setRole(StudyGroupMember.ROLE_MEMBER);
-        member.setJoinedAt(LocalDateTime.now());
-        try {
-            memberMapper.insert(member);
-        } catch (DuplicateKeyException exception) {
+        String ownerName = memberQuery.usernames(List.of(group.getOwnerId())).get(group.getOwnerId());
+        if (Boolean.TRUE.equals(group.getJoinApproval())) {
+            createJoinRequest(group, accountId);
+            return new GroupJoinResultVO(GroupJoinResultVO.STATUS_PENDING,
+                    toVO(group, null, ownerName, (int) memberQuery.memberCount(group.getId())));
+        }
+        if (!insertMember(group.getId(), accountId)) {
             throw new IllegalArgumentException("你已经在该小组中");
         }
         String memberName = memberQuery.usernames(List.of(accountId)).get(accountId);
         notificationService.create(group.getOwnerId(), "有新成员加入学习小组",
                 (memberName == null ? "新成员" : memberName) + " 加入了 " + group.getName(),
                 "/groups/" + group.getId(), "group_member_joined");
+        return new GroupJoinResultVO(GroupJoinResultVO.STATUS_JOINED,
+                toVO(group, StudyGroupMember.ROLE_MEMBER, ownerName,
+                        (int) memberQuery.memberCount(group.getId())));
+    }
 
-        return toVO(group, StudyGroupMember.ROLE_MEMBER,
+    /**
+     * 写入组员记录，已在组内（唯一键冲突）时返回 false。
+     */
+    private boolean insertMember(Integer groupId, Integer accountId) {
+        StudyGroupMember member = new StudyGroupMember();
+        member.setGroupId(groupId);
+        member.setAccountId(accountId);
+        member.setRole(StudyGroupMember.ROLE_MEMBER);
+        member.setJoinedAt(LocalDateTime.now());
+        try {
+            memberMapper.insert(member);
+            return true;
+        } catch (DuplicateKeyException exception) {
+            return false;
+        }
+    }
+
+    /**
+     * 提交入组申请：已有 pending 记录时拒绝重复提交，被拒绝或已退组的历史记录直接重置为 pending。
+     */
+    private void createJoinRequest(StudyGroup group, Integer accountId) {
+        StudyGroupJoinRequest existing = joinRequestMapper.selectOne(
+                new LambdaQueryWrapper<StudyGroupJoinRequest>()
+                        .eq(StudyGroupJoinRequest::getGroupId, group.getId())
+                        .eq(StudyGroupJoinRequest::getAccountId, accountId));
+        if (existing != null && StudyGroupJoinRequest.STATUS_PENDING.equals(existing.getStatus())) {
+            throw new IllegalArgumentException("你的入组申请正在等待组长审核");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (existing == null) {
+            StudyGroupJoinRequest request = new StudyGroupJoinRequest();
+            request.setGroupId(group.getId());
+            request.setAccountId(accountId);
+            request.setStatus(StudyGroupJoinRequest.STATUS_PENDING);
+            request.setCreatedAt(now);
+            try {
+                joinRequestMapper.insert(request);
+            } catch (DuplicateKeyException exception) {
+                throw new IllegalArgumentException("你的入组申请正在等待组长审核");
+            }
+        } else {
+            existing.setStatus(StudyGroupJoinRequest.STATUS_PENDING);
+            existing.setCreatedAt(now);
+            existing.setDecidedAt(null);
+            joinRequestMapper.updateById(existing);
+        }
+        String applicant = memberQuery.usernames(List.of(accountId)).get(accountId);
+        notificationService.create(group.getOwnerId(), "有新的入组申请",
+                (applicant == null ? "新用户" : applicant) + " 申请加入 " + group.getName(),
+                "/groups/" + group.getId(), "group_join_request");
+    }
+
+    @Override
+    public StudyGroupVO updateSettings(Integer accountId, Integer groupId, StudyGroupSettingsUpdateVO vo) {
+        StudyGroup group = requireOwnedGroup(accountId, groupId);
+        if (vo == null || vo.getPublicVisible() == null || vo.getJoinApproval() == null) {
+            throw new IllegalArgumentException("请同时指定公开可见与加入审核的开关");
+        }
+        group.setPublicVisible(vo.getPublicVisible());
+        group.setJoinApproval(vo.getJoinApproval());
+        updateById(group);
+        return toVO(group, StudyGroupMember.ROLE_OWNER,
                 memberQuery.usernames(List.of(group.getOwnerId())).get(group.getOwnerId()),
-                (int) memberQuery.memberCount(group.getId()));
+                (int) memberQuery.memberCount(groupId));
+    }
+
+    @Override
+    public List<GroupJoinRequestVO> listJoinRequests(Integer accountId, Integer groupId) {
+        requireOwnedGroup(accountId, groupId);
+        List<StudyGroupJoinRequest> requests = joinRequestMapper.selectList(
+                new LambdaQueryWrapper<StudyGroupJoinRequest>()
+                        .eq(StudyGroupJoinRequest::getGroupId, groupId)
+                        .eq(StudyGroupJoinRequest::getStatus, StudyGroupJoinRequest.STATUS_PENDING)
+                        .orderByAsc(StudyGroupJoinRequest::getCreatedAt));
+        Map<Integer, Account> accounts = memberQuery.accounts(
+                requests.stream().map(StudyGroupJoinRequest::getAccountId).toList());
+        return requests.stream()
+                .map(request -> {
+                    Account account = accounts.get(request.getAccountId());
+                    return new GroupJoinRequestVO(
+                            request.getId(),
+                            request.getAccountId(),
+                            account == null ? null : account.getUsername(),
+                            memberQuery.avatar(account),
+                            request.getCreatedAt());
+                })
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void handleJoinRequest(Integer accountId, Integer groupId, Integer requestId, boolean approve) {
+        StudyGroup group = requireOwnedGroup(accountId, groupId);
+        StudyGroupJoinRequest request = joinRequestMapper.selectById(requestId);
+        if (request == null || !groupId.equals(request.getGroupId())
+                || !StudyGroupJoinRequest.STATUS_PENDING.equals(request.getStatus())) {
+            throw new NotFoundException("该申请不存在或已处理");
+        }
+        request.setStatus(approve ? StudyGroupJoinRequest.STATUS_APPROVED : StudyGroupJoinRequest.STATUS_REJECTED);
+        request.setDecidedAt(LocalDateTime.now());
+        joinRequestMapper.updateById(request);
+        if (approve) {
+            insertMember(groupId, request.getAccountId());
+            notificationService.create(request.getAccountId(), "入组申请已通过",
+                    "你已加入 " + group.getName(), "/groups/" + group.getId(), "group_join_approved");
+        } else {
+            notificationService.create(request.getAccountId(), "入组申请未通过",
+                    "组长未通过你加入 " + group.getName() + " 的申请", "/groups", "group_join_rejected");
+        }
+    }
+
+    /**
+     * 校验当前用户是该组组长并返回小组，组长专属操作共用。
+     */
+    private StudyGroup requireOwnedGroup(Integer accountId, Integer groupId) {
+        StudyGroupMember self = memberQuery.membership(groupId, accountId);
+        if (self == null) {
+            throw new NotFoundException("小组不存在或你不是小组成员");
+        }
+        if (!StudyGroupMember.ROLE_OWNER.equals(self.getRole())) {
+            throw new SecurityException("只有组长可以管理小组设置");
+        }
+        StudyGroup group = getById(groupId);
+        if (group == null) {
+            throw new NotFoundException("小组不存在或你不是小组成员");
+        }
+        return group;
     }
 
     @Override
@@ -325,6 +522,8 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                 group.getInviteCode(),
                 memberCount,
                 role,
+                Boolean.TRUE.equals(group.getPublicVisible()),
+                Boolean.TRUE.equals(group.getJoinApproval()),
                 group.getCreatedAt());
     }
 

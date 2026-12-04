@@ -282,9 +282,12 @@ CREATE TABLE `db_study_group` (
   `name` varchar(50) NOT NULL COMMENT '小组名称',
   `owner_id` int(11) NOT NULL COMMENT '创建者账号 ID',
   `invite_code` varchar(8) NOT NULL COMMENT '邀请码，唯一',
+  `public_visible` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否公开可见：1 出现在公开小组列表，可被搜索与申请加入',
+  `join_approval` tinyint(1) NOT NULL DEFAULT 0 COMMENT '加入是否需要组长审核：1 邀请码与公开申请都先待审批',
   `created_at` datetime NOT NULL COMMENT '创建时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_study_group_invite_code` (`invite_code`)
+  UNIQUE KEY `uk_study_group_invite_code` (`invite_code`),
+  KEY `idx_study_group_public` (`public_visible`,`created_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学习小组，invite_code 用于邀请加入';
 
 CREATE TABLE `db_study_group_member` (
@@ -298,6 +301,19 @@ CREATE TABLE `db_study_group_member` (
   KEY `idx_study_group_member_account` (`account_id`),
   CONSTRAINT `fk_study_group_member_group` FOREIGN KEY (`group_id`) REFERENCES `db_study_group` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='小组成员及角色';
+
+CREATE TABLE `db_study_group_join_request` (
+  `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `group_id` int(11) NOT NULL COMMENT '小组 ID',
+  `account_id` int(11) NOT NULL COMMENT '申请人账号',
+  `status` varchar(10) NOT NULL COMMENT '状态：pending / approved / rejected',
+  `created_at` datetime NOT NULL COMMENT '申请时间',
+  `decided_at` datetime DEFAULT NULL COMMENT '处理时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_study_group_join_request` (`group_id`,`account_id`),
+  KEY `idx_study_group_join_request_account` (`account_id`),
+  CONSTRAINT `fk_study_group_join_request_group` FOREIGN KEY (`group_id`) REFERENCES `db_study_group` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='入组申请，每人每组一行，重新申请时重置为 pending';
 
 CREATE TABLE `db_study_group_message` (
   `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '主键',

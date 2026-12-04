@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * 学习小组概要。role 为当前用户在组内的身份（owner / member）。
+ * 学习小组概要。role 为当前用户在组内的身份（owner / member），尚未入组时为空。
  */
 @Data
 @NoArgsConstructor
@@ -20,5 +20,7 @@ public class StudyGroupVO {
     private String inviteCode;
     private Integer memberCount;
     private String role;
+    private Boolean publicVisible;
+    private Boolean joinApproval;
     private LocalDateTime createdAt;
 }

@@ -4,14 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Key, Plus } from '@element-plus/icons-vue'
 import { post } from '@/net'
-import type { GroupSummary } from '@/types/group'
+import type { GroupJoinResult, GroupSummary } from '@/types/group'
 
 const emit = defineEmits<{ changed: [group: GroupSummary] }>()
 const { t } = useI18n()
 
 const creating = ref(false)
 const joining = ref(false)
-const createForm = ref({ name: '' })
+const createForm = ref({ name: '', publicVisible: false, joinApproval: false })
 const joinForm = ref({ inviteCode: '' })
 let disposed = false
 
@@ -26,10 +26,14 @@ function submitCreate() {
     return
   }
   creating.value = true
-  post<GroupSummary>('/api/groups', { name }, group => {
+  post<GroupSummary>('/api/groups', {
+    name,
+    publicVisible: createForm.value.publicVisible,
+    joinApproval: createForm.value.joinApproval,
+  }, group => {
     if (disposed) return
     creating.value = false
-    createForm.value.name = ''
+    createForm.value = { name: '', publicVisible: false, joinApproval: false }
     emit('changed', group)
     ElMessage.success(t('groups.created'))
   }, () => {
@@ -44,11 +48,15 @@ function submitJoin() {
     return
   }
   joining.value = true
-  post<GroupSummary>('/api/groups/join', { inviteCode }, group => {
+  post<GroupJoinResult>('/api/groups/join', { inviteCode }, result => {
     if (disposed) return
     joining.value = false
     joinForm.value.inviteCode = ''
-    emit('changed', group)
+    if (result.status === 'pending') {
+      ElMessage.success(t('groups.joinPending'))
+      return
+    }
+    emit('changed', result.group)
     ElMessage.success(t('groups.joined'))
   }, () => {
     if (!disposed) joining.value = false
@@ -71,6 +79,22 @@ function submitJoin() {
             @keyup.enter="submitCreate"
         >
       </label>
+      <div class="switch-row">
+        <label class="switch-field">
+          <el-switch v-model="createForm.publicVisible" />
+          <span>
+            <strong>{{ t('groups.publicVisibleLabel') }}</strong>
+            <small>{{ t('groups.publicVisibleHint') }}</small>
+          </span>
+        </label>
+        <label class="switch-field">
+          <el-switch v-model="createForm.joinApproval" />
+          <span>
+            <strong>{{ t('groups.joinApprovalLabel') }}</strong>
+            <small>{{ t('groups.joinApprovalHint') }}</small>
+          </span>
+        </label>
+      </div>
       <div class="action-actions">
         <button class="primary-button" type="button" :disabled="creating" @click="submitCreate">
           {{ creating ? t('groups.creating') : t('groups.create') }}
@@ -157,6 +181,35 @@ function submitJoin() {
 .field input:focus {
   border-color: var(--el-color-primary);
   outline: none;
+}
+
+.switch-row {
+  display: grid;
+  gap: 10px;
+}
+
+.switch-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.switch-field > span {
+  display: grid;
+  gap: 2px;
+}
+
+.switch-field strong {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.switch-field small {
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .action-actions {

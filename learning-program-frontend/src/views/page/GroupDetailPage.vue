@@ -3,12 +3,13 @@ import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, CopyDocument, Flag, Refresh, Trophy, User } from '@element-plus/icons-vue'
+import { ArrowLeft, CopyDocument, Flag, Refresh, Setting, Trophy, User } from '@element-plus/icons-vue'
 import GroupMessageList from '@/components/group/GroupMessageList.vue'
 import GroupMessageComposer from '@/components/group/GroupMessageComposer.vue'
 import GroupTaskForm from '@/components/group/GroupTaskForm.vue'
 import GroupMemberPanel from '@/components/group/GroupMemberPanel.vue'
 import GroupProgressDialog from '@/components/group/GroupProgressDialog.vue'
+import GroupSettingsDialog from '@/components/group/GroupSettingsDialog.vue'
 import { useGroupDetail } from '@/composables/useGroupDetail'
 import type { GroupMessage, GroupTask } from '@/types/group'
 
@@ -19,6 +20,7 @@ const { t } = useI18n()
 const groupId = Number(route.params.id)
 const messageListRef = ref<InstanceType<typeof GroupMessageList> | null>(null)
 const taskFormVisible = ref(false)
+const settingsVisible = ref(false)
 const progressTaskId = ref<number | null>(null)
 
 const {
@@ -104,6 +106,8 @@ function refreshWorkspace() {
                 <el-icon><User /></el-icon>
                 {{ t('groups.memberCount', { count: memberCount }) }}
               </span>
+              <span v-if="detail?.group.publicVisible" class="state-chip">{{ t('groups.publicBadge') }}</span>
+              <span v-if="detail?.group.joinApproval" class="state-chip">{{ t('groups.approvalBadge') }}</span>
               <button
                   class="code-chip"
                   type="button"
@@ -118,6 +122,10 @@ function refreshWorkspace() {
         </div>
 
         <div class="header-actions">
+          <button v-if="isOwner" class="ghost-button" type="button" @click="settingsVisible = true">
+            <el-icon><Setting /></el-icon>
+            <span>{{ t('groups.settings') }}</span>
+          </button>
           <button class="ghost-button" type="button" @click="openLeaderboard">
             <el-icon><Trophy /></el-icon>
             <span>{{ t('groups.leaderboard') }}</span>
@@ -215,6 +223,16 @@ function refreshWorkspace() {
         :group-id="groupId"
         :task-id="progressTaskId"
         @close="progressTaskId = null"
+    />
+
+    <GroupSettingsDialog
+        v-if="settingsVisible && detail"
+        :group-id="groupId"
+        :public-visible="detail.group.publicVisible"
+        :join-approval="detail.group.joinApproval"
+        @close="settingsVisible = false"
+        @saved="loadDetail"
+        @members-changed="loadDetail"
     />
   </main>
 </template>
@@ -398,6 +416,19 @@ function refreshWorkspace() {
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+}
+
+.state-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 8px;
+  border: 1px solid rgba(139, 195, 255, .28);
+  border-radius: 999px;
+  color: var(--command-muted);
+  background: rgba(139, 195, 255, .08);
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .code-chip {

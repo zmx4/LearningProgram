@@ -3,7 +3,11 @@ package com.tick.service;
 import com.tick.entity.vo.request.GroupMessageCreateVO;
 import com.tick.entity.vo.request.StudyGroupCreateVO;
 import com.tick.entity.vo.request.StudyGroupJoinVO;
+import com.tick.entity.vo.request.StudyGroupSettingsUpdateVO;
+import com.tick.entity.vo.response.GroupJoinRequestVO;
+import com.tick.entity.vo.response.GroupJoinResultVO;
 import com.tick.entity.vo.response.GroupMessageVO;
+import com.tick.entity.vo.response.PublicGroupVO;
 import com.tick.entity.vo.response.StudyGroupDetailVO;
 import com.tick.entity.vo.response.StudyGroupVO;
 
@@ -21,14 +25,41 @@ public interface StudyGroupService {
     List<StudyGroupVO> listMyGroups(Integer accountId);
 
     /**
+     * 组长开启了公开可见的小组，按创建时间倒序；keyword 按小组名称模糊匹配。
+     */
+    List<PublicGroupVO> listPublicGroups(Integer accountId, String keyword);
+
+    /**
      * 创建小组：生成唯一邀请码，创建者自动成为组长。
      */
     StudyGroupVO createGroup(Integer accountId, StudyGroupCreateVO vo);
 
     /**
-     * 通过邀请码加入小组，已在组内或邀请码无效时抛 {@link IllegalArgumentException}。
+     * 通过邀请码加入小组。小组开启加入审核时只提交申请，返回 status = pending；
+     * 已在组内、已有待审核申请或邀请码无效时抛 {@link IllegalArgumentException}。
      */
-    StudyGroupVO joinByCode(Integer accountId, StudyGroupJoinVO vo);
+    GroupJoinResultVO joinByCode(Integer accountId, StudyGroupJoinVO vo);
+
+    /**
+     * 申请加入公开小组。小组不存在或未公开时抛 {@link com.tick.exception.NotFoundException}，
+     * 其余行为与 {@link #joinByCode} 一致。
+     */
+    GroupJoinResultVO applyToGroup(Integer accountId, Integer groupId);
+
+    /**
+     * 组长修改「公开可见」与「加入审核」两个开关。
+     */
+    StudyGroupVO updateSettings(Integer accountId, Integer groupId, StudyGroupSettingsUpdateVO vo);
+
+    /**
+     * 小组内待处理的入组申请，仅组长可见。
+     */
+    List<GroupJoinRequestVO> listJoinRequests(Integer accountId, Integer groupId);
+
+    /**
+     * 组长同意或拒绝一条待处理的入组申请。
+     */
+    void handleJoinRequest(Integer accountId, Integer groupId, Integer requestId, boolean approve);
 
     /**
      * 小组详情（含成员列表），仅成员可见，非成员返回 null。

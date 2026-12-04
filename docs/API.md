@@ -959,7 +959,14 @@ Authorization: Bearer <token>
 ## 学习小组接口
 
 登录后即可创建小组或用邀请码加入；一个人可以加入或创建多个小组。小组的成员、消息与学习任务**仅成员可见**，
-发布学习任务（`tasks`）与移除组员仅限组长，组长退出即解散小组（成员与消息级联删除）。
+发布学习任务（`tasks`）、移除组员与修改小组设置仅限组长，组长退出即解散小组（成员与消息级联删除）。
+
+组长可以控制两个开关：
+
+| 开关 | 字段 | 含义 |
+| --- | --- | --- |
+| 公开可见 | `publicVisible` | 小组出现在 `GET /api/groups/discover`，可被搜索与申请加入；详情仍仅成员可见 |
+| 加入审核 | `joinApproval` | 邀请码加入与公开申请都先落一条待审核申请，组长同意后才入组 |
 
 ### 查询我的小组
 
@@ -980,6 +987,8 @@ Authorization: Bearer <token>
       "inviteCode": "AB23CD45",
       "memberCount": 3,
       "role": "owner",
+      "publicVisible": true,
+      "joinApproval": false,
       "createdAt": "2026-10-14T20:00:00"
     }
   ],
@@ -1034,10 +1043,11 @@ POST /api/groups
 Authorization: Bearer <token>
 Content-Type: application/json
 
-{ "name": "四级冲刺小分队" }
+{ "name": "四级冲刺小分队", "publicVisible": false, "joinApproval": false }
 ```
 
 创建者成为组长，服务端生成 8 位不重复邀请码并返回同上结构。名称为空或超过 50 字返回 `400`。
+`publicVisible` / `joinApproval` 省略时按 `false` 处理。
 
 ### 通过邀请码加入小组
 
@@ -1049,7 +1059,52 @@ Content-Type: application/json
 { "inviteCode": "AB23CD45" }
 ```
 
-邀请码无效返回 `400`「邀请码无效」，已在组内返回 `400`「你已经在该小组中」。
+```json
+{
+  "code": 200,
+  "data": { "status": "joined", "group": { "id": 7, "name": "四级冲刺小分队", "role": "member" } },
+  "message": "success"
+}
+```
+
+`status = joined` 表示已入组；小组开启了加入审核时返回 `status = pending`（此时 `group.role` 为空），
+组长同意后才会入组。邀请码无效返回 `400`「邀请码无效」，已在组内返回 `400`「你已经在该小组中」，
+已有待审核申请返回 `400`「你的入组申请正在等待组长审核」。
+
+### 查询公开小组
+
+```http
+GET /api/groups/discover?keyword=四级
+Authorization: Bearer <token>
+```
+
+返回开启了公开可见的小组（按创建时间倒序，最多 100 个），`keyword` 按名称模糊匹配。不含邀请码：
+
+```json
+{
+  "code": 200,
+  "data": [
+    {
+      "id": 7, "name": "四级冲刺小分队", "ownerId": 1, "ownerName": "tick",
+      "memberCount": 3, "joinApproval": true, "createdAt": "2026-10-14T20:00:00",
+      "joined": false, "pending": true
+    }
+  ],
+  "message": "success"
+}
+```
+
+`joined` / `pending` 表示当前用户是否已在组内、是否有待审核申请。
+
+### 申请加入公开小组
+
+```http
+POST /api/groups/{id}/apply
+Authorization: Bearer <token>
+```
+
+返回结构与邀请码加入一致：未开启审核时 `status = joined`，开启时 `status = pending`。
+小组不存在或未公开返回 `404`。
 
 ### 查询小组详情
 
@@ -1291,6 +1346,48 @@ Authorization: Bearer <token>
 ```
 
 小组不存在或当前用户不是成员返回 `404`，非组长返回 `403`，目标不在组内返回 `404`，移除自己返回 `400`。
+
+### 修改小组设置
+
+```http
+PUT /api/groups/{id}/settings
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "publicVisible": true, "joinApproval": true }
+```
+
+两个字段都必须显式给出，缺一返回 `400`。仅组长可调用：非成员返回 `404`，非组长返回 `403`。
+返回更新后的小组概要。关闭加入审核不会影响已有的待审核申请，组长仍可继续审批。
+
+### 入组申请审批
+
+```http
+GET /api/groups/{id}/join-requests
+Authorization: Bearer <token>
+```
+
+```json
+{
+  "code": 200,
+  "data": [
+    { "id": 5, "accountId": 9, "username": "alice", "avatar": null, "createdAt": "2026-12-04T10:00:00" }
+  ],
+  "message": "success"
+}
+```
+
+仅组长可调用，返回该组待处理的申请（按申请时间正序）。
+
+```http
+POST /api/groups/{id}/join-requests/{requestId}/approve
+POST /api/groups/{id}/join-requests/{requestId}/reject
+Authorization: Bearer <token>
+```
+
+同意时写入成员表并通知申请人；拒绝时只更新申请状态并通知申请人。
+申请不存在、已处理或不属于该小组返回 `404`；非成员返回 `404`，非组长返回 `403`。
+申请人被拒绝或退组后可以重新申请，同一小组的申请记录会被重置为 `pending`。
 
 ## 排行榜接口
 
