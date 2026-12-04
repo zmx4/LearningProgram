@@ -64,7 +64,7 @@ import {User, Lock} from '@element-plus/icons-vue'
 import {reactive, ref} from "vue";
 import {useRouter} from "vue-router";
 import {useI18n} from 'vue-i18n'
-import {ElMessage} from "element-plus";
+import {ElMessage, ElMessageBox} from "element-plus";
 import {login, verifyTotpLogin} from '@/net'
 import UserAgreementCheckbox from "@/components/UserAgreementCheckbox.vue";
 
@@ -92,11 +92,19 @@ const rules = {
   ]
 }
 
-function userLogin() {
+async function userLogin() {
   if (loginLoading.value) return
   if(!form.agree) {
-    ElMessage.warning(t('welcome.agreementRequired'))
-    return
+    try {
+      await ElMessageBox.confirm(t('welcome.agreementPrompt'), t('welcome.agreementTitle'), {
+        confirmButtonText: t('welcome.agreementAccept'),
+        cancelButtonText: t('welcome.agreementReject'),
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
+    form.agree = true
   }
   formRef.value.validate((isValid) => {
     if(isValid) {
