@@ -111,7 +111,7 @@ const routes: RouteRecordRaw[] = [
             path: ':id',
             name: 'group-detail',
             component: () => import('@/views/page/GroupDetailPage.vue'),
-            meta: { title: '小组聊天' }
+            meta: { title: '小组聊天', hideTopbar: true }
         },{
             path: ':id/members/:memberId',
             name: 'group-member-detail',

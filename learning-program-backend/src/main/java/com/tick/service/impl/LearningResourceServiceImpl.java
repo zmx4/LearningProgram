@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -243,7 +244,12 @@ public class LearningResourceServiceImpl extends ServiceImpl<LearningResourceMap
     }
 
     /**
-     * 一次查出整批上传人，避免按条回查账号。只取 id/username，不带出密码等字段。
+     * 一次查出整批上传人，避免按条回查账号。
+     * <p>
+     * 只取 id/username，所以用 {@code selectMaps} 承接结果。{@link Account} 没有无参构造，
+     * MyBatis 对它只能走「构造器自动映射」，两列的结果集找不到匹配的构造器，
+     * 会抛 {@code No constructor found in com.tick.entity.dto.Account matching [Integer, String]}；
+     * 换成 Map 后结果集列直接按列名取值，不再受实体构造器约束。
      */
     private Map<Integer, String> uploaderNames(List<LearningResource> resources) {
         Set<Integer> accountIds = resources.stream().map(LearningResource::getAccountId)
@@ -251,11 +257,18 @@ public class LearningResourceServiceImpl extends ServiceImpl<LearningResourceMap
         if (accountIds.isEmpty()) {
             return Map.of();
         }
-        return accountMapper.selectList(new LambdaQueryWrapper<Account>()
-                        .select(Account::getId, Account::getUsername)
-                        .in(Account::getId, accountIds))
-                .stream()
-                .collect(Collectors.toMap(Account::getId, Account::getUsername));
+        List<Map<String, Object>> rows = accountMapper.selectMaps(new LambdaQueryWrapper<Account>()
+                .select(Account::getId, Account::getUsername)
+                .in(Account::getId, accountIds));
+        Map<Integer, String> names = new HashMap<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            Object id = row.get("id");
+            Object username = row.get("username");
+            if (id instanceof Number number) {
+                names.put(number.intValue(), username == null ? null : username.toString());
+            }
+        }
+        return names;
     }
 
     private ResourceVO toVO(LearningResource resource, String uploaderName) {

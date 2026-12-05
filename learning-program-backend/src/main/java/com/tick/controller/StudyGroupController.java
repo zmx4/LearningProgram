@@ -6,12 +6,16 @@ import com.tick.entity.vo.request.GroupMessageCreateVO;
 import com.tick.entity.vo.request.GroupTaskCreateVO;
 import com.tick.entity.vo.request.StudyGroupCreateVO;
 import com.tick.entity.vo.request.StudyGroupJoinVO;
+import com.tick.entity.vo.request.StudyGroupSettingsUpdateVO;
+import com.tick.entity.vo.response.GroupJoinRequestVO;
+import com.tick.entity.vo.response.GroupJoinResultVO;
 import com.tick.entity.vo.response.GroupMemberDetailVO;
 import com.tick.entity.vo.response.GroupMessageVO;
 import com.tick.entity.vo.response.GroupOverviewVO;
 import com.tick.entity.vo.response.GroupTaskProgressVO;
 import com.tick.entity.vo.response.GroupTaskVO;
 import com.tick.entity.vo.response.LeaderboardVO;
+import com.tick.entity.vo.response.PublicGroupVO;
 import com.tick.entity.vo.response.StudyGroupDetailVO;
 import com.tick.entity.vo.response.StudyGroupVO;
 import com.tick.service.GroupOverviewService;
@@ -22,6 +26,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,7 +37,7 @@ import java.util.List;
 
 /**
  * 学习小组接口：创建/加入小组、邀请码入群、聊天消息与学习任务。
- * 小组内容仅成员可见；发布学习任务与移除组员仅限组长。
+ * 小组内容仅成员可见；发布学习任务、移除组员与修改小组设置仅限组长。
  */
 @RestController
 @RequestMapping("/api/groups")
@@ -68,9 +73,50 @@ public class StudyGroupController {
     }
 
     @PostMapping("/join")
-    public RestBean<StudyGroupVO> join(@RequestBody StudyGroupJoinVO vo,
-                                       @RequestAttribute("id") Integer accountId) {
+    public RestBean<GroupJoinResultVO> join(@RequestBody StudyGroupJoinVO vo,
+                                            @RequestAttribute("id") Integer accountId) {
         return RestBean.success(studyGroupService.joinByCode(accountId, vo));
+    }
+
+    @GetMapping("/discover")
+    public RestBean<List<PublicGroupVO>> discover(@RequestParam(required = false) String keyword,
+                                                  @RequestAttribute("id") Integer accountId) {
+        return RestBean.success(studyGroupService.listPublicGroups(accountId, keyword));
+    }
+
+    @PostMapping("/{id}/apply")
+    public RestBean<GroupJoinResultVO> apply(@PathVariable Integer id,
+                                             @RequestAttribute("id") Integer accountId) {
+        return RestBean.success(studyGroupService.applyToGroup(accountId, id));
+    }
+
+    @PutMapping("/{id}/settings")
+    public RestBean<StudyGroupVO> updateSettings(@PathVariable Integer id,
+                                                 @RequestBody StudyGroupSettingsUpdateVO vo,
+                                                 @RequestAttribute("id") Integer accountId) {
+        return RestBean.success(studyGroupService.updateSettings(accountId, id, vo));
+    }
+
+    @GetMapping("/{id}/join-requests")
+    public RestBean<List<GroupJoinRequestVO>> joinRequests(@PathVariable Integer id,
+                                                           @RequestAttribute("id") Integer accountId) {
+        return RestBean.success(studyGroupService.listJoinRequests(accountId, id));
+    }
+
+    @PostMapping("/{id}/join-requests/{requestId}/approve")
+    public RestBean<Void> approveJoinRequest(@PathVariable Integer id,
+                                             @PathVariable Integer requestId,
+                                             @RequestAttribute("id") Integer accountId) {
+        studyGroupService.handleJoinRequest(accountId, id, requestId, true);
+        return RestBean.success();
+    }
+
+    @PostMapping("/{id}/join-requests/{requestId}/reject")
+    public RestBean<Void> rejectJoinRequest(@PathVariable Integer id,
+                                            @PathVariable Integer requestId,
+                                            @RequestAttribute("id") Integer accountId) {
+        studyGroupService.handleJoinRequest(accountId, id, requestId, false);
+        return RestBean.success();
     }
 
     @GetMapping("/overview")

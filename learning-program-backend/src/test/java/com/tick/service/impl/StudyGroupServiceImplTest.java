@@ -1,10 +1,14 @@
 package com.tick.service.impl;
 
 import com.tick.entity.dto.StudyGroup;
+import com.tick.entity.dto.StudyGroupJoinRequest;
 import com.tick.entity.dto.StudyGroupMember;
 import com.tick.entity.vo.request.StudyGroupJoinVO;
+import com.tick.entity.vo.request.StudyGroupSettingsUpdateVO;
+import com.tick.entity.vo.response.GroupJoinResultVO;
 import com.tick.exception.NotFoundException;
 import com.tick.mapper.GroupMemberVisitMapper;
+import com.tick.mapper.StudyGroupJoinRequestMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
@@ -22,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,6 +36,7 @@ import static org.mockito.Mockito.when;
  */
 class StudyGroupServiceImplTest {
     private final StudyGroupMemberMapper memberMapper = mock(StudyGroupMemberMapper.class);
+    private final StudyGroupJoinRequestMapper joinRequestMapper = mock(StudyGroupJoinRequestMapper.class);
 
     private StudyGroupServiceImpl service() {
         return service(new StudyGroupMemberQuery(
@@ -42,6 +48,7 @@ class StudyGroupServiceImplTest {
                 memberMapper,
                 mock(StudyGroupMessageMapper.class),
                 mock(GroupMemberVisitMapper.class),
+                joinRequestMapper,
                 memberQuery,
                 mock(NotificationService.class),
                 mock(ApplicationEventPublisher.class));
@@ -147,5 +154,95 @@ class StudyGroupServiceImplTest {
         service().removeMember(1, 10, 2);
 
         verify(memberMapper).deleteById(12);
+    }
+
+    @Test
+    void joinWithApprovalCreatesPendingRequestInsteadOfMember() {
+        StudyGroupMapper groupMapper = mock(StudyGroupMapper.class);
+        StudyGroupMemberQuery memberQuery = mock(StudyGroupMemberQuery.class);
+        StudyGroupServiceImpl service = service(memberQuery);
+        ReflectionTestUtils.setField(service, "baseMapper", groupMapper);
+
+        when(groupMapper.selectOne(any())).thenReturn(group(true));
+        when(memberQuery.membership(10, 1)).thenReturn(null);
+
+        GroupJoinResultVO result = service.joinByCode(1, inviteCodeVO());
+
+        assertEquals(GroupJoinResultVO.STATUS_PENDING, result.getStatus());
+        verify(joinRequestMapper).insert(any(StudyGroupJoinRequest.class));
+        verify(memberMapper, never()).insert(any(StudyGroupMember.class));
+    }
+
+    @Test
+    void duplicatePendingRequestIsRejected() {
+        StudyGroupMapper groupMapper = mock(StudyGroupMapper.class);
+        StudyGroupMemberQuery memberQuery = mock(StudyGroupMemberQuery.class);
+        StudyGroupServiceImpl service = service(memberQuery);
+        ReflectionTestUtils.setField(service, "baseMapper", groupMapper);
+
+        when(groupMapper.selectOne(any())).thenReturn(group(true));
+        when(memberQuery.membership(10, 1)).thenReturn(null);
+        when(joinRequestMapper.selectOne(any())).thenReturn(pendingRequest());
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.joinByCode(1, inviteCodeVO()));
+
+        assertEquals("你的入组申请正在等待组长审核", exception.getMessage());
+        verify(joinRequestMapper, never()).insert(any(StudyGroupJoinRequest.class));
+    }
+
+    @Test
+    void memberCannotUpdateGroupSettings() {
+        when(memberMapper.selectOne(any()))
+                .thenReturn(member(11, 1, StudyGroupMember.ROLE_MEMBER));
+        StudyGroupSettingsUpdateVO vo = new StudyGroupSettingsUpdateVO();
+        vo.setPublicVisible(true);
+        vo.setJoinApproval(true);
+
+        SecurityException exception = assertThrows(SecurityException.class,
+                () -> service().updateSettings(1, 10, vo));
+
+        assertEquals("只有组长可以管理小组设置", exception.getMessage());
+    }
+
+    @Test
+    void ownerApprovingRequestAddsMember() {
+        StudyGroupMapper groupMapper = mock(StudyGroupMapper.class);
+        StudyGroupServiceImpl service = service();
+        ReflectionTestUtils.setField(service, "baseMapper", groupMapper);
+        when(memberMapper.selectOne(any())).thenReturn(member(11, 1, StudyGroupMember.ROLE_OWNER));
+        when(groupMapper.selectById(10)).thenReturn(group(true));
+        StudyGroupJoinRequest request = pendingRequest();
+        when(joinRequestMapper.selectById(5)).thenReturn(request);
+
+        service.handleJoinRequest(1, 10, 5, true);
+
+        assertEquals(StudyGroupJoinRequest.STATUS_APPROVED, request.getStatus());
+        verify(memberMapper).insert(any(StudyGroupMember.class));
+    }
+
+    private StudyGroup group(boolean joinApproval) {
+        StudyGroup group = new StudyGroup();
+        group.setId(10);
+        group.setName("重构测试小组");
+        group.setOwnerId(7);
+        group.setInviteCode("ABCDEFGH");
+        group.setJoinApproval(joinApproval);
+        return group;
+    }
+
+    private StudyGroupJoinRequest pendingRequest() {
+        StudyGroupJoinRequest request = new StudyGroupJoinRequest();
+        request.setId(5);
+        request.setGroupId(10);
+        request.setAccountId(2);
+        request.setStatus(StudyGroupJoinRequest.STATUS_PENDING);
+        return request;
+    }
+
+    private StudyGroupJoinVO inviteCodeVO() {
+        StudyGroupJoinVO vo = new StudyGroupJoinVO();
+        vo.setInviteCode("ABCDEFGH");
+        return vo;
     }
 }

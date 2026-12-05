@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { User } from '@element-plus/icons-vue'
 import GroupActions from '@/components/group/GroupActions.vue'
 import GroupCard from '@/components/group/GroupCard.vue'
+import GroupDiscoverPanel from '@/components/group/GroupDiscoverPanel.vue'
 import { get } from '@/net'
 import type { GroupSummary } from '@/types/group'
 
@@ -57,6 +58,8 @@ onUnmounted(() => {
     </section>
 
     <GroupActions @changed="onGroupChanged" />
+
+    <GroupDiscoverPanel @joined="onGroupChanged" />
 
     <div class="list-heading">
       <h3>{{ t('groups.myGroups') }}</h3>

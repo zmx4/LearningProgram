@@ -8,7 +8,7 @@
 - 所有表使用 InnoDB 引擎、`db_` 前缀命名，主键为 `AUTO_INCREMENT` 的 `id`。
 - MyBatis-Plus 按驼峰 ↔ 下划线自动映射（如 `register_time` ↔ `registerTime`），个别字段用 `@TableField` 显式指定。
 - 用户密码保存 BCrypt 密文，字段长度 `VARCHAR(255)`。
-- 表结构的唯一来源是仓库根目录 `scripts/learning.sql`（整库 DDL，29 张表，含索引与外键）。项目未启用 Flyway；已有数据库的结构变更记录在 `scripts/migrations/`，新安装直接使用整库 DDL。
+- 表结构的唯一来源是仓库根目录 `scripts/learning.sql`（整库 DDL，30 张表，含索引与外键）。项目未启用 Flyway；已有数据库的结构变更记录在 `scripts/migrations/`，新安装直接使用整库 DDL。
 
 ## 表清单
 
@@ -301,6 +301,8 @@ erDiagram
 | name | VARCHAR(50) | NOT NULL | 小组名称 |
 | owner_id | INT | NOT NULL | 组长（组长同时占一行成员记录），软引用 db_account，不带外键 |
 | invite_code | VARCHAR(8) | NOT NULL, UNIQUE | 邀请码，组员凭此加入 |
+| public_visible | TINYINT(1) | NOT NULL, DEFAULT 0 | 组长开关：1 时小组出现在公开列表，可被搜索与申请加入；索引 `(public_visible, created_at)` |
+| join_approval | TINYINT(1) | NOT NULL, DEFAULT 0 | 组长开关：1 时邀请码与公开申请都要组长审批后才入组 |
 | created_at | DATETIME | NOT NULL | |
 
 ### db_study_group_member 小组成员
@@ -314,6 +316,20 @@ erDiagram
 | joined_at | DATETIME | NOT NULL | 加入时间 |
 
 `(group_id, account_id)` 唯一，一个人可以加入或创建多个小组。
+
+### db_study_group_join_request 入组申请
+
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| id | INT | PK, AUTO_INCREMENT | |
+| group_id | INT | NOT NULL, FK → db_study_group(id) ON DELETE CASCADE | 解散小组级联清理申请 |
+| account_id | INT | NOT NULL | 申请人，软引用 db_account，不带外键，索引 `(account_id)` |
+| status | VARCHAR(10) | NOT NULL | `pending` 待审核 / `approved` 已同意 / `rejected` 已拒绝 |
+| created_at | DATETIME | NOT NULL | 申请时间 |
+| decided_at | DATETIME | NULL | 组长处理时间，待审核时为空 |
+
+`(group_id, account_id)` 唯一：每人每组只保留一行，被拒绝或退组后重新申请时把该行重置为 `pending`。
+只有 `join_approval = 1` 的小组才会产生申请记录。
 
 ### db_study_group_message 小组消息
 
@@ -397,7 +413,7 @@ text 由组员手动标记并写入 `db_group_task_progress`。新建任务表�
 
 ## 建表脚本
 
-表结构的唯一来源是 `scripts/learning.sql`（整库 DDL，29 张表）。安装脚本检测到库为空时会自动导入它；也可以手工执行：
+表结构的唯一来源是 `scripts/learning.sql`（整库 DDL，30 张表）。安装脚本检测到库为空时会自动导入它；也可以手工执行：
 
 ```bash
 mysql -h 127.0.0.1 -P 3306 -u root -p learning < scripts/learning.sql

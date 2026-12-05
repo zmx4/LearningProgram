@@ -6,10 +6,37 @@ export interface GroupSummary {
   inviteCode: string
   memberCount: number
   role: string
+  publicVisible: boolean
+  joinApproval: boolean
   createdAt: string
   ongoingTasks?: number
   overdueTasks?: number
   completedTasks?: number
+}
+
+export interface PublicGroup {
+  id: number
+  name: string
+  ownerId: number
+  ownerName: string
+  memberCount: number
+  joinApproval: boolean
+  createdAt: string
+  joined: boolean
+  pending: boolean
+}
+
+export interface GroupJoinResult {
+  status: 'joined' | 'pending'
+  group: GroupSummary
+}
+
+export interface GroupJoinRequest {
+  id: number
+  accountId: number
+  username: string | null
+  avatar?: string | null
+  createdAt: string
 }
 
 export interface GroupMember {

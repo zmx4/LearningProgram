@@ -71,7 +71,7 @@
 import {EditPen, Lock, Message, User} from "@element-plus/icons-vue";
 import {onMounted, reactive, ref} from "vue";
 import {useI18n} from 'vue-i18n'
-import {ElMessage} from "element-plus";
+import {ElMessage, ElMessageBox} from "element-plus";
 import {publicGet, publicPost} from "@/net";
 import PasswordPolicyHint from "@/components/PasswordPolicyHint.vue";
 import UserAgreementCheckbox from "@/components/UserAgreementCheckbox.vue";
@@ -163,11 +163,19 @@ const revalidatePasswordRepeat = () => {
   if (form.password_repeat) formRef.value?.validateField('password_repeat')
 }
 
-const register = () => {
+const register = async () => {
   if (registerLoading.value) return
   if(!form.agree) {
-    ElMessage.warning(t('welcome.agreementRequired'))
-    return
+    try {
+      await ElMessageBox.confirm(t('welcome.agreementPromptRegister'), t('welcome.agreementTitle'), {
+        confirmButtonText: t('welcome.agreementAcceptRegister'),
+        cancelButtonText: t('welcome.agreementReject'),
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
+    form.agree = true
   }
   formRef.value.validate((isValid) => {
     if(isValid) {
