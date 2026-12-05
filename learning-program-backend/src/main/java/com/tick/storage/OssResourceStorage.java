@@ -4,6 +4,8 @@ import com.pig4cloud.plugin.oss.service.OssTemplate;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 
 /**
@@ -37,9 +39,24 @@ public class OssResourceStorage implements ResourceStorage {
         return bucketName;
     }
 
+    /**
+     * 上传前先把流转成字节数组，再用 {@link ByteArrayInputStream} 交给 SDK。
+     * <p>
+     * 不能直接把上传流透传给 AWS SDK：{@code OssTemplate} 内部走的是
+     * {@code RequestBody.fromInputStream}，而 2.39 版本的 Apache 客户端会在真正发送前
+     * 就把请求体取两次（一次算长度、一次写请求），底层流不支持 mark/reset 时第二次取流
+     * 会抛 {@code IllegalStateException: Content input stream does not support mark/reset,
+     * and was already read once}。{@code ByteArrayInputStream} 可反复 reset，
+     * SDK 重试时也不会失效。
+     * <p>
+     * 上传入口已经把单个文件限制在 50MB 以内，整块读进内存是可接受的代价。
+     */
     @Override
-    public void store(String storedName, InputStream stream, long size, String contentType) {
-        ossTemplate.putObject(bucketName, objectKey(storedName), stream, size, contentType);
+    public void store(String storedName, InputStream stream, long size, String contentType) throws IOException {
+        byte[] bytes = stream.readAllBytes();
+        ossTemplate.putObject(bucketName, objectKey(storedName), new ByteArrayInputStream(bytes),
+                bytes.length, contentType == null || contentType.isBlank()
+                        ? "application/octet-stream" : contentType);
     }
 
     @Override
