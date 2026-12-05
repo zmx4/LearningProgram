@@ -6,6 +6,31 @@ import { currentUserId, del, get, post } from '@/net'
 import { downloadResourceFile } from '@/utils/resources'
 import type { GroupDetail, GroupMember, GroupMessage, GroupTask, TaskItem } from '@/types/group'
 
+/**
+ * 复制文本到剪贴板。navigator.clipboard 只在安全上下文（HTTPS / localhost）可用，
+ * 局域网 HTTP 部署下退回到 execCommand，避免点击复制时静默失败。
+ */
+async function writeClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // 权限被拒时继续走兜底方案
+    }
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.readOnly = true
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.select()
+  const copied = document.execCommand('copy')
+  textarea.remove()
+  return copied
+}
+
 export function useGroupDetail(groupId: number, scrollToBottom: () => void) {
   const router = useRouter()
   const { t } = useI18n()
@@ -124,11 +149,14 @@ export function useGroupDetail(groupId: number, scrollToBottom: () => void) {
     void router.push({ name: 'group-member-detail', params: { id: groupId, memberId: member.accountId } })
   }
 
-  function copyInviteCode() {
-    if (!inviteCode.value) return
-    void navigator.clipboard?.writeText(inviteCode.value)
-        .then(() => ElMessage.success(t('groups.codeCopied')))
-        .catch(() => ElMessage.info(inviteCode.value))
+  async function copyInviteCode() {
+    const code = inviteCode.value
+    if (!code) return
+    if (await writeClipboard(code)) {
+      ElMessage.success(t('groups.codeCopied'))
+    } else {
+      ElMessage.info(t('groups.inviteCode', { code }))
+    }
   }
 
   async function leaveGroup() {
