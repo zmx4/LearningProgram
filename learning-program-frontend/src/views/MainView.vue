@@ -93,6 +93,9 @@ const navigationSections: Record<string, string> = {
   '/admin': 'admin',
 }
 
+// 小组聊天页自带返回按钮，隐藏顶栏把整屏让给聊天区
+const hideTopbar = computed(() => route.meta.hideTopbar === true)
+
 const activeSection = computed(() => {
   const section = Object.keys(navigationSections)
       .find(path => route.path === path || route.path.startsWith(`${path}/`))
@@ -337,8 +340,8 @@ onUnmounted(() => {
       </div>
     </aside>
 
-    <section class="page">
-      <header class="topbar">
+    <section class="page" :class="{ 'topbar-hidden': hideTopbar }">
+      <header v-if="!hideTopbar" class="topbar">
         <div class="topbar-title">
           <button
               ref="menuButtonRef"
@@ -640,6 +643,11 @@ onUnmounted(() => {
 .page {
   min-width: 0;
   flex: 1;
+}
+
+/* 隐藏顶栏的页面据此把整屏高度算满（见 GroupDetailPage 的 --topbar-height 用法） */
+.page.topbar-hidden {
+  --topbar-height: 0px;
 }
 
 .page-fade-slide-enter-active,

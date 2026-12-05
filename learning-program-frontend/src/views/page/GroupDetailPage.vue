@@ -247,7 +247,7 @@ function refreshWorkspace() {
   --command-accent: #8ec5ff;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 100px);
+  height: calc(100dvh - var(--topbar-height, 100px));
   min-height: 600px;
   padding: 18px clamp(14px, 3%, 36px) 24px;
 }
@@ -698,7 +698,7 @@ function refreshWorkspace() {
 
 @media (max-width: 760px) {
   .group-detail {
-    height: calc(100dvh - 77px);
+    height: calc(100dvh - var(--topbar-height, 77px));
     padding: 12px 12px 16px;
   }
 
