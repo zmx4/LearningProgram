@@ -41,6 +41,7 @@
 | `409` | 数据冲突 |
 | `428` | 需要完成两步验证 |
 | `500` | 服务端内部错误 |
+| `503` | AI 功能未启用或模型服务调用失败 |
 
 所有接口 —— 包括框架抛出的参数校验失败、请求体格式错误、路径不存在等 —— 都返回上述统一结构，
 业务结果一律看响应体里的 `code`（HTTP 状态通常仍是 `200`，客户端才能拿到 `message`）。
@@ -1793,3 +1794,114 @@ Authorization: Bearer <admin-token>
 ```
 
 删除题集及其题目关联（不影响题目本身）。题集不存在返回 `400`。
+
+
+## 管理端 AI 辅助接口
+
+以下接口挂在 `/api/admin/ai` 下，仅 `admin` 角色可访问。所有接口**只返回草稿**，不会直接写入题库、课程或通知表，也不触发积分与小组结算；需要管理员核对后通过既有保存/发送接口落库。模型接入默认关闭，未启用时返回业务码 `503`。
+
+通用约束：
+
+- 每个管理员按账号限流：出题接口 10 次 / 60 秒，章节摘要与通知文案各 20 次 / 60 秒；超出返回 `429`。
+- 调用会写入审计日志（`ADMIN_AI_GENERATE_QUESTIONS` / `ADMIN_AI_CHAPTER_SUMMARY` / `ADMIN_AI_NOTIFICATION_DRAFT`），只记录操作者与结果，不记录题目正文。
+- 参考材料、章节正文等输入在提示词中被明确限定为知识材料，模型输出仍需服务端结构校验。
+
+### AI 生成题目草稿
+
+```http
+POST /api/admin/ai/questions/generate
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "kind": "single",
+  "material": "HTTP 协议基础：默认端口、请求方法、状态码",
+  "count": 3
+}
+```
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `kind` | 是 | 题型：`single` / `multiple` / `blank` |
+| `material` | 是 | 出题主题或参考材料，2 到 6000 个字符 |
+| `count` | 否 | 生成数量，1 到 10，默认 1 |
+
+响应 `data` 为题目草稿数组，结构与题库接口的 `content` 完全一致，且已通过服务端题型校验（单选恰好 1 个答案、多选至少 2 个答案、填空无选项等）；未通过校验或重复的草稿会被丢弃，若全部不可用则返回 `503`：
+
+```json
+{
+  "code": 200,
+  "data": [
+    {
+      "kind": "single",
+      "content": {
+        "stem": "HTTP 协议默认使用的端口号是？",
+        "options": [
+          { "key": "A", "text": "21" },
+          { "key": "B", "text": "80" }
+        ],
+        "answer": ["B"],
+        "analysis": "HTTP 默认端口为 80，HTTPS 默认端口为 443。"
+      }
+    }
+  ],
+  "message": "success"
+}
+```
+
+### AI 生成章节摘要
+
+```http
+POST /api/admin/ai/courses/chapter-summary
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "title": "HTTP 基础",
+  "content": "章节正文 Markdown 内容……"
+}
+```
+
+`title` 可选，不超过 150 个字符；`content` 必填，10 到 6000 个字符。响应 `data.summary` 为 Markdown 文本，包含“本章摘要 / 学习目标 / 核心知识点 / 复习建议”四个三级标题，供管理员确认后追加到章节正文：
+
+```json
+{
+  "code": 200,
+  "data": {
+    "summary": "### 本章摘要\n本章介绍 HTTP 协议的基本概念……"
+  },
+  "message": "success"
+}
+```
+
+### AI 生成通知文案
+
+```http
+POST /api/admin/ai/notifications/draft
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "purpose": "提醒全体用户本周五晚系统维护，期间暂停服务 2 小时",
+  "audience": "全体用户"
+}
+```
+
+`purpose` 必填，2 到 1000 个字符；`audience` 可选，不超过 100 个字符。响应 `data` 为标题与正文草稿（标题最多 80 个字符、正文最多 500 个字符，超出会被截断，需管理员确认后调用发送通知接口）：
+
+```json
+{
+  "code": 200,
+  "data": {
+    "title": "系统维护通知",
+    "content": "各位用户，平台将于本周五晚进行系统维护，期间暂停服务 2 小时，请提前安排学习时间。"
+  },
+  "message": "success"
+}
+```

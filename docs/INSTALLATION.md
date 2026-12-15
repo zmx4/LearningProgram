@@ -151,12 +151,23 @@ MySQL 与 Redis 的连接信息通过环境变量注入，仓库内的 `applicat
 | `MAIL_FROM` | 发件人地址 | `no-reply@learning.local` |
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | RabbitMQ 地址 | `127.0.0.1` / `5672` |
 | `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` | RabbitMQ 账号 | `guest` / `guest` |
+| `AI_ENABLED` | 是否启用管理端 AI 辅助能力 | `false`（关闭） |
+| `AI_BASE_URL` | OpenAI 兼容接口地址（OpenAI / DeepSeek / 通义千问兼容模式 / Ollama） | `https://api.openai.com/v1` |
+| `AI_API_KEY` | 模型服务密钥；本地 Ollama 可不填 | 空 |
+| `AI_MODEL` | 模型名称 | `gpt-4o-mini` |
+| `AI_TIMEOUT_SECONDS` | 单次模型请求超时（秒） | `60` |
+| `AI_MAX_TOKENS` / `AI_TEMPERATURE` | 生成上限与采样温度 | `4096` / `0.3` |
 
 > 邮件与 RabbitMQ 相关的变量都是**可选**的：默认 `learning.mail.delivery=log`、
 > `learning.mail.queue.enabled=false`，不配任何 SMTP / broker 也能正常启动，
 > 验证码会输出到服务端日志。
 
 > 学习资源的对象存储同样是**可选**的（`OSS_*` 变量，默认关闭），见下文「学习资源的对象存储」。
+
+> 管理端 AI 辅助能力（`AI_*` 变量）同样是**可选**的，默认 `AI_ENABLED=false`。未启用时管理后台的
+> 「AI 出题 / AI 摘要 / AI 生成文案」按钮会返回“AI 功能未启用”的提示，不影响其他功能。
+> 启用时填写任意 OpenAI 兼容的 `/chat/completions` 服务地址、密钥与模型名即可；使用本地 Ollama 时
+> 可设置 `AI_BASE_URL=http://127.0.0.1:11434/v1`、`AI_MODEL=<本地模型名>`，`AI_API_KEY` 留空。
 
 bash / zsh 设置示例：
 

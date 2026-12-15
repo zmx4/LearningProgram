@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {onMounted, reactive, ref} from 'vue'
-import {Message} from '@element-plus/icons-vue'
+import {computed, onMounted, reactive, ref} from 'vue'
+import {MagicStick, Message} from '@element-plus/icons-vue'
 import {ElMessage} from 'element-plus'
 import {useI18n} from 'vue-i18n'
 import {get, post} from '@/net'
@@ -13,6 +13,10 @@ interface AdminUser {
 
 const users = ref<AdminUser[]>([])
 const sending = ref(false)
+const aiGenerating = ref(false)
+const aiForm = reactive({
+  purpose: '',
+})
 const { t } = useI18n()
 const form = reactive({
   title: '',
@@ -26,6 +30,35 @@ const form = reactive({
 function loadUsers() {
   get<AdminUser[]>('/api/admin/users', (data) => {
     users.value = data
+  })
+}
+
+const aiAudience = computed(() => {
+  if (form.targetType === 'all') {
+    return t('admin.allUsers')
+  }
+  if (form.targetType === 'role') {
+    return form.targetRole === 'admin' ? t('admin.administrator') : t('admin.ordinaryUser')
+  }
+  return t('admin.selectedUsers')
+})
+
+function generateNotificationDraft() {
+  if (!aiForm.purpose.trim()) {
+    ElMessage.warning(t('admin.aiNotificationPurposeRequired'))
+    return
+  }
+  aiGenerating.value = true
+  post<{ title: string; content: string }>('/api/admin/ai/notifications/draft', {
+    purpose: aiForm.purpose,
+    audience: aiAudience.value,
+  }, (data) => {
+    aiGenerating.value = false
+    form.title = data.title
+    form.content = data.content
+    ElMessage.success(t('admin.aiNotificationDraftApplied'))
+  }, () => {
+    aiGenerating.value = false
   })
 }
 
@@ -64,6 +97,26 @@ onMounted(loadUsers)
           <Message/>
         </el-icon>
         <h3>{{ t('admin.send') }}</h3></div>
+      <div class="ai-notification-box">
+        <div class="ai-notification-head">
+          <span class="ai-notification-title">{{ t('admin.aiNotificationTitle') }}</span>
+          <el-button
+              type="primary"
+              plain
+              size="small"
+              :icon="MagicStick"
+              :loading="aiGenerating"
+              @click="generateNotificationDraft">
+            {{ aiGenerating ? t('admin.aiNotificationGenerating') : t('admin.aiNotificationGenerate') }}
+          </el-button>
+        </div>
+        <el-input
+            v-model="aiForm.purpose"
+            type="textarea"
+            :rows="2"
+            maxlength="1000"
+            :placeholder="t('admin.aiNotificationPurposePlaceholder')"/>
+      </div>
       <el-form label-position="top" @submit.prevent="sendNotification">
         <el-form-item :label="t('admin.notificationTitle')">
           <el-input v-model="form.title" maxlength="80"/>
@@ -96,3 +149,29 @@ onMounted(loadUsers)
     </section>
   </div>
 </template>
+
+<style scoped>
+.ai-notification-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+}
+
+.ai-notification-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-notification-title {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+</style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
-import {Collection, Delete, Edit, EditPen, Plus, View} from '@element-plus/icons-vue'
+import {Collection, Delete, Edit, EditPen, MagicStick, Plus, View} from '@element-plus/icons-vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {useI18n} from 'vue-i18n'
 import {del, get, post, put} from '@/net'
@@ -23,13 +23,20 @@ interface TestQuestion {
   id: number
   typeId: number
   kind: string
-  content: {
-    stem: string
-    options: QuestionOption[]
-    answer: string[]
-    analysis?: string
-  }
+  content: QuestionContent
   createdAt: string
+}
+
+interface QuestionContent {
+  stem: string
+  options: QuestionOption[]
+  answer: string[]
+  analysis?: string | null
+}
+
+interface AiQuestionDraft {
+  kind: string
+  content: QuestionContent
 }
 
 const types = ref<TestType[]>([])
@@ -70,6 +77,15 @@ const typeForm = reactive({
   code: '',
   name: '',
   description: '',
+})
+
+const aiVisible = ref(false)
+const aiGenerating = ref(false)
+const aiDrafts = ref<AiQuestionDraft[]>([])
+const aiForm = reactive({
+  kind: 'single',
+  count: 3,
+  material: '',
 })
 
 const isEdit = computed(() => editingId.value !== null)
@@ -246,6 +262,54 @@ function openTypeEdit(type: TestType) {
   typeFormVisible.value = true
 }
 
+function openAiDialog() {
+  aiForm.kind = form.kind || 'single'
+  aiForm.count = 3
+  aiForm.material = ''
+  aiDrafts.value = []
+  aiGenerating.value = false
+  aiVisible.value = true
+}
+
+function generateAiQuestions() {
+  if (!aiForm.material.trim()) {
+    ElMessage.warning(t('admin.aiTopicRequired'))
+    return
+  }
+  aiGenerating.value = true
+  aiDrafts.value = []
+  post<AiQuestionDraft[]>('/api/admin/ai/questions/generate', {
+    kind: aiForm.kind,
+    material: aiForm.material,
+    count: aiForm.count,
+  }, (data) => {
+    aiDrafts.value = data
+    aiGenerating.value = false
+  }, () => {
+    aiGenerating.value = false
+  })
+}
+
+function adoptAiDraft(draft: AiQuestionDraft) {
+  editingId.value = null
+  form.typeId = filterTypeId.value ?? types.value[0]?.id ?? null
+  form.kind = draft.kind
+  form.stem = draft.content.stem
+  form.options = draft.content.options?.length
+      ? draft.content.options.map(option => ({key: option.key, text: option.text}))
+      : [{key: 'A', text: ''}, {key: 'B', text: ''}]
+  form.answerKey = draft.kind === 'single' ? (draft.content.answer[0] ?? '') : ''
+  form.answerKeys = draft.kind === 'multiple' ? [...(draft.content.answer ?? [])] : []
+  form.blankAnswers = draft.kind === 'blank' && draft.content.answer?.length
+      ? [...draft.content.answer]
+      : ['']
+  form.analysis = draft.content.analysis ?? ''
+  analysisPreview.value = false
+  aiVisible.value = false
+  formVisible.value = true
+  ElMessage.success(t('admin.aiDraftApplied'))
+}
+
 function saveType() {
   typeSaving.value = true
   const payload = {code: typeForm.code, name: typeForm.name, description: typeForm.description}
@@ -290,8 +354,67 @@ onMounted(() => {
         <h2>{{ t('admin.questions') }}</h2>
         <p class="description">{{ t('admin.questionsDescription') }}</p>
       </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('admin.createQuestion') }}</el-button>
+      <div class="heading-actions">
+        <el-button :icon="MagicStick" @click="openAiDialog">{{ t('admin.aiQuestionTitle') }}</el-button>
+        <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('admin.createQuestion') }}</el-button>
+      </div>
     </section>
+
+    <el-dialog v-model="aiVisible" :title="t('admin.aiQuestionTitle')" width="720px" append-to-body>
+      <p class="ai-hint">{{ t('admin.aiQuestionHint') }}</p>
+      <el-form label-position="top" @submit.prevent="generateAiQuestions">
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item :label="t('admin.kind')">
+              <el-select v-model="aiForm.kind" style="width: 100%">
+                <el-option v-for="kind in kindOptions" :key="kind.value" :label="t(kind.label)" :value="kind.value"/>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="t('admin.aiCountLabel')">
+              <el-input-number v-model="aiForm.count" :min="1" :max="10"/>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item :label="t('admin.aiTopicLabel')">
+          <el-input
+              v-model="aiForm.material"
+              type="textarea"
+              :rows="5"
+              maxlength="6000"
+              show-word-limit
+              :placeholder="t('admin.aiTopicPlaceholder')"/>
+        </el-form-item>
+      </el-form>
+      <div class="ai-actions">
+        <el-button type="primary" :icon="MagicStick" :loading="aiGenerating" @click="generateAiQuestions">
+          {{ aiGenerating ? t('admin.aiGenerating') : t('admin.aiGenerate') }}
+        </el-button>
+      </div>
+      <div v-if="aiDrafts.length" class="ai-drafts">
+        <article v-for="(draft, index) in aiDrafts" :key="index" class="ai-draft">
+          <div class="ai-draft-head">
+            <div class="ai-draft-meta">
+              <span class="ai-draft-index">{{ index + 1 }}</span>
+              <span class="ai-badge">{{ t('admin.aiDraftBadge') }}</span>
+              <span class="ai-kind">{{ kindLabel(draft.kind) }}</span>
+            </div>
+            <el-button type="primary" size="small" @click="adoptAiDraft(draft)">{{ t('admin.aiUseDraft') }}</el-button>
+          </div>
+          <p class="ai-draft-stem">{{ draft.content.stem }}</p>
+          <ul v-if="draft.content.options?.length" class="ai-draft-options">
+            <li v-for="option in draft.content.options" :key="option.key">{{ option.key }}. {{ option.text }}</li>
+          </ul>
+          <p class="ai-draft-answer">{{ t('admin.answer') }}：{{ (draft.content.answer ?? []).join('、') }}</p>
+          <div v-if="draft.content.analysis" class="ai-draft-analysis markdown-body"
+               v-html="renderMarkdown(draft.content.analysis)"></div>
+        </article>
+      </div>
+      <template #footer>
+        <el-button @click="aiVisible = false">{{ t('admin.cancel') }}</el-button>
+      </template>
+    </el-dialog>
 
     <section v-if="formVisible" class="panel">
       <div class="panel-title">
@@ -457,6 +580,115 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.heading-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.ai-hint {
+  margin: 0 0 16px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ai-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.ai-draft {
+  padding: 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+}
+
+.ai-draft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ai-draft-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-draft-index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--el-border-color);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ai-kind {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.ai-draft-stem {
+  margin: 0 0 8px;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.ai-draft-options {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ai-draft-answer {
+  margin: 0 0 8px;
+  color: var(--el-color-success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-draft-analysis {
+  padding: 10px 12px;
+  border: 1px dashed var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  font-size: 13px;
+}
+
 .panel-title.with-action {
   justify-content: space-between;
 }

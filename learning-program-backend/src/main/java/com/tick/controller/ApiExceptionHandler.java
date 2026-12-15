@@ -1,6 +1,7 @@
 package com.tick.controller;
 
 import com.tick.entity.RestBean;
+import com.tick.exception.AiUnavailableException;
 import com.tick.exception.ConflictException;
 import com.tick.exception.NotFoundException;
 import com.tick.exception.TooManyRequestsException;
@@ -93,6 +94,14 @@ public class ApiExceptionHandler {
     public RestBean<Void> handleConflict(ConflictException exception) {
         String message = exception.getMessage();
         return RestBean.failure(409, message == null || message.isBlank() ? "请求与当前数据状态冲突" : message);
+    }
+
+    /** AI 功能未启用、超时或上游模型服务异常：返回 503 语义，前端展示可读提示。 */
+    @ExceptionHandler(AiUnavailableException.class)
+    public RestBean<Void> handleAiUnavailable(AiUnavailableException exception) {
+        String message = exception.getMessage();
+        return RestBean.failure(503, message == null || message.isBlank()
+                ? "AI 服务暂时不可用，请稍后重试" : message);
     }
 
     @ExceptionHandler(TooManyRequestsException.class)

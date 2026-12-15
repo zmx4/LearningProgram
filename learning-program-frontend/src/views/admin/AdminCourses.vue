@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
-import {ArrowDown, ArrowUp, Delete, Edit, Notebook, Plus, Reading, View} from '@element-plus/icons-vue'
+import {ArrowDown, ArrowUp, Delete, Edit, MagicStick, Notebook, Plus, Reading, View} from '@element-plus/icons-vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {useI18n} from 'vue-i18n'
 import {del, get, post, put} from '@/net'
@@ -55,6 +55,49 @@ const form = reactive({
 const isEdit = computed(() => editingId.value !== null)
 // 正在预览正文的章节下标，同一时间只预览一章
 const previewChapter = ref<number | null>(null)
+
+const summaryVisible = ref(false)
+const summarizingIndex = ref<number | null>(null)
+const summaryTargetIndex = ref<number | null>(null)
+const summaryText = ref('')
+
+function requestChapterSummary(index: number) {
+  const chapter = form.chapters[index]
+  if (!chapter) return
+  if (!chapter.content.trim()) {
+    ElMessage.warning(t('admin.aiSummaryEmptyContent'))
+    return
+  }
+  summarizingIndex.value = index
+  post<{ summary: string }>('/api/admin/ai/courses/chapter-summary', {
+    title: chapter.title,
+    content: chapter.content,
+  }, (data) => {
+    summarizingIndex.value = null
+    summaryText.value = data.summary
+    summaryTargetIndex.value = index
+    summaryVisible.value = true
+  }, () => {
+    summarizingIndex.value = null
+  })
+}
+
+function regenerateSummary() {
+  if (summaryTargetIndex.value !== null) {
+    requestChapterSummary(summaryTargetIndex.value)
+  }
+}
+
+function appendSummary() {
+  const index = summaryTargetIndex.value
+  const chapter = index === null ? null : form.chapters[index]
+  const summary = summaryText.value.trim()
+  if (!chapter || !summary) return
+  const existing = chapter.content.trimEnd()
+  chapter.content = existing ? `${existing}\n\n${summary}\n` : `${summary}\n`
+  summaryVisible.value = false
+  ElMessage.success(t('admin.aiSummaryInserted'))
+}
 
 function toggleChapterPreview(index: number) {
   previewChapter.value = previewChapter.value === index ? null : index
@@ -243,6 +286,13 @@ onMounted(() => {
                 <div class="chapter-tools">
                   <el-button
                       text
+                      :icon="MagicStick"
+                      :loading="summarizingIndex === index"
+                      @click="requestChapterSummary(index)">
+                    {{ t('admin.aiSummary') }}
+                  </el-button>
+                  <el-button
+                      text
                       :icon="previewChapter === index ? Edit : View"
                       @click="toggleChapterPreview(index)">
                     {{ previewChapter === index ? t('admin.editMode') : t('admin.preview') }}
@@ -303,6 +353,21 @@ onMounted(() => {
         </el-table-column>
       </el-table>
     </section>
+
+    <el-dialog v-model="summaryVisible" :title="t('admin.aiSummaryDialogTitle')" width="680px" append-to-body>
+      <p class="ai-summary-hint">{{ t('admin.aiSummaryHint') }}</p>
+      <div v-loading="summarizingIndex !== null" class="ai-summary-preview markdown-body"
+           v-html="renderMarkdown(summaryText)"></div>
+      <template #footer>
+        <el-button @click="summaryVisible = false">{{ t('admin.cancel') }}</el-button>
+        <el-button :loading="summarizingIndex !== null" @click="regenerateSummary">
+          {{ summarizingIndex !== null ? t('admin.aiSummaryGenerating') : t('admin.aiRegenerate') }}
+        </el-button>
+        <el-button type="primary" :disabled="!summaryText.trim()" @click="appendSummary">
+          {{ t('admin.aiInsertSummary') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -388,6 +453,23 @@ onMounted(() => {
 .markdown-hint {
   color: var(--el-text-color-placeholder);
   font-size: 12px;
+}
+
+.ai-summary-hint {
+  margin: 0 0 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-summary-preview {
+  min-height: 160px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
 }
 
 @media (max-width: 700px) {

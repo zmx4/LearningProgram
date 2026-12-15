@@ -56,6 +56,16 @@ spring:
     # 本地没有 broker 时不要让连接超时拖慢接口：3 秒连不上就走回退
     connection-timeout: 3s
 learning:
+  # 管理端 AI 辅助能力（出题草稿、章节摘要、通知文案）。默认关闭，未配置时对应接口返回 503。
+  ai:
+    enabled: ${AI_ENABLED:false}
+    # OpenAI 兼容接口地址：OpenAI / DeepSeek / 通义千问兼容模式 / Ollama（http://127.0.0.1:11434/v1）等
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:gpt-4o-mini}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+    max-tokens: ${AI_MAX_TOKENS:4096}
+    temperature: ${AI_TEMPERATURE:0.3}
   resources:
     # 学习资源文件的本地存储目录（相对路径基于后端进程工作目录）。
     # 只在未启用对象存储（oss.enable=false）或读取历史本地文件时使用
