@@ -9,13 +9,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.regex.Pattern;
 
 /**
  * 基于 OpenAI 兼容 /chat/completions 协议的模型客户端。
@@ -26,6 +29,9 @@ import java.time.Duration;
 public class OpenAiCompatibleAiClient implements AiClient {
 
     private static final int ERROR_BODY_LOG_LIMIT = 300;
+    private static final int ERROR_DETAIL_LIMIT = 160;
+    /** 容错手写地址时常见的 "http://host/:port" 笔误 */
+    private static final Pattern SLASH_BEFORE_PORT = Pattern.compile("^(https?://[^/]+)/:(\\d+)");
 
     private final AiProperties properties;
     private final HttpClient httpClient;
@@ -48,6 +54,19 @@ public class OpenAiCompatibleAiClient implements AiClient {
             throw new AiUnavailableException("AI 服务配置不完整，请检查 learning.ai.base-url 与 learning.ai.model");
         }
 
+        String endpoint = resolveEndpoint(baseUrl);
+        URI uri;
+        try {
+            uri = URI.create(endpoint);
+        } catch (IllegalArgumentException exception) {
+            log.warn("AI 服务地址格式不正确：baseUrl={}", baseUrl);
+            throw new AiUnavailableException("AI 服务地址格式不正确，请检查 AI_BASE_URL 配置");
+        }
+        if (uri.getHost() == null) {
+            log.warn("AI 服务地址缺少主机名：baseUrl={}", baseUrl);
+            throw new AiUnavailableException("AI 服务地址格式不正确，请检查 AI_BASE_URL 配置");
+        }
+
         JSONArray messages = new JSONArray();
         messages.add(message("system", systemPrompt));
         messages.add(message("user", userPrompt));
@@ -59,10 +78,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         body.put("max_tokens", properties.getMaxTokens());
         body.put("stream", false);
 
-        String endpoint = baseUrl.endsWith("/")
-                ? baseUrl.substring(0, baseUrl.length() - 1) + "/chat/completions"
-                : baseUrl + "/chat/completions";
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(Math.max(1, properties.getTimeoutSeconds())))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toJSONString(), StandardCharsets.UTF_8));
@@ -76,10 +92,11 @@ public class OpenAiCompatibleAiClient implements AiClient {
             response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (HttpTimeoutException exception) {
             log.warn("AI 服务响应超时：endpoint={}", endpoint);
-            throw new AiUnavailableException("AI 服务响应超时，请稍后重试");
+            throw new AiUnavailableException("AI 服务响应超时（超过 " + Math.max(1, properties.getTimeoutSeconds())
+                    + " 秒），请稍后重试");
         } catch (IOException exception) {
             log.warn("AI 服务调用失败：endpoint={}, error={}", endpoint, exception.toString());
-            throw new AiUnavailableException("AI 服务调用失败，请检查网络或模型服务配置");
+            throw new AiUnavailableException(connectionFailureMessage(exception));
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AiUnavailableException("AI 服务调用被中断，请重试");
@@ -88,7 +105,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             log.warn("AI 服务返回异常状态：status={}, body={}", response.statusCode(),
                     abbreviate(response.body(), ERROR_BODY_LOG_LIMIT));
-            throw new AiUnavailableException("AI 服务调用失败（HTTP " + response.statusCode() + "）");
+            throw new AiUnavailableException(httpFailureMessage(response.statusCode(), response.body()));
         }
 
         String content = extractContent(response.body());
@@ -96,6 +113,92 @@ public class OpenAiCompatibleAiClient implements AiClient {
             throw new AiUnavailableException("AI 服务返回内容为空，请重试");
         }
         return content;
+    }
+
+    /**
+     * 将配置的 base URL 解析为实际的 chat/completions 接口地址。
+     * 既接受基础地址（http://host:8090/v1），也接受完整接口地址（http://host:8090/v1/chat/completions），
+     * 避免重复拼接路径；同时容错 "http://host/:9000" 这类手写笔误。
+     */
+    static String resolveEndpoint(String baseUrl) {
+        String normalized = baseUrl == null ? "" : baseUrl.trim();
+        normalized = SLASH_BEFORE_PORT.matcher(normalized).replaceFirst("$1:$2");
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        if (normalized.endsWith("/chat/completions")) {
+            return normalized;
+        }
+        return normalized + "/chat/completions";
+    }
+
+    private String httpFailureMessage(int status, String responseBody) {
+        String detail = abbreviate(upstreamErrorDetail(responseBody), ERROR_DETAIL_LIMIT);
+        if (!detail.isEmpty()) {
+            return "AI 服务调用失败（HTTP " + status + "）：" + detail;
+        }
+        String hint = switch (status) {
+            case 401, 403 -> "，请检查 AI_API_KEY 是否有权限";
+            case 404 -> "，请检查 AI_BASE_URL 路径是否正确";
+            case 429 -> "，模型服务限流，请稍后重试";
+            default -> "";
+        };
+        return "AI 服务调用失败（HTTP " + status + "）" + hint;
+    }
+
+    private String upstreamErrorDetail(String responseBody) {
+        if (!StringUtils.hasText(responseBody)) {
+            return "";
+        }
+        String trimmed = responseBody.trim();
+        try {
+            JSONObject root = JSON.parseObject(trimmed);
+            if (root != null) {
+                Object error = root.get("error");
+                if (error instanceof JSONObject errorObject) {
+                    String message = firstText(errorObject, "message", "detail", "msg", "code");
+                    if (!message.isEmpty()) {
+                        return message;
+                    }
+                } else if (error instanceof String errorText && StringUtils.hasText(errorText)) {
+                    return errorText.trim();
+                }
+                String message = firstText(root, "message", "detail", "msg", "error_description");
+                if (!message.isEmpty()) {
+                    return message;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // 非 JSON 错误体（例如网关返回的纯文本）直接作为错误说明
+        }
+        if (trimmed.startsWith("<")) {
+            return "";
+        }
+        return trimmed;
+    }
+
+    private String firstText(JSONObject object, String... keys) {
+        for (String key : keys) {
+            String value = object.getString(key);
+            if (StringUtils.hasText(value)) {
+                return value.trim();
+            }
+        }
+        return "";
+    }
+
+    private String connectionFailureMessage(IOException exception) {
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof UnknownHostException) {
+                return "无法解析 AI 服务地址，请检查 AI_BASE_URL 配置";
+            }
+            if (cause instanceof ConnectException) {
+                return "无法连接 AI 服务（连接被拒绝或超时），请检查 AI_BASE_URL 与模型服务是否已启动";
+            }
+            cause = cause.getCause();
+        }
+        return "AI 服务调用失败，请检查网络或模型服务配置";
     }
 
     private JSONObject message(String role, String content) {
@@ -125,6 +228,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         if (text == null) {
             return "";
         }
-        return text.length() <= limit ? text : text.substring(0, limit) + "…";
+        String oneLine = text.replaceAll("\\s+", " ").trim();
+        return oneLine.length() <= limit ? oneLine : oneLine.substring(0, limit) + "…";
     }
 }

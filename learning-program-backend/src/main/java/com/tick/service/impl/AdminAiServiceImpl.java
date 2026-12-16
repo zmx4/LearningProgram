@@ -66,11 +66,7 @@ public class AdminAiServiceImpl implements AdminAiService {
         }
 
         String response = aiClient.chat(questionSystemPrompt(kind, count), questionUserPrompt(kind, material, count));
-        List<AiQuestionDraftVO> drafts = parseQuestionDrafts(response, kind, count);
-        if (drafts.isEmpty()) {
-            throw new AiUnavailableException("AI 生成的题目未通过校验，请调整参考内容后重试");
-        }
-        return drafts;
+        return parseQuestionDrafts(response, kind, count);
     }
 
     @Override
@@ -212,7 +208,19 @@ public class AdminAiServiceImpl implements AdminAiService {
             }
             drafts.add(new AiQuestionDraftVO(expectedKind.getCode(), content));
         }
+        if (drafts.isEmpty()) {
+            throw new AiUnavailableException("AI 返回的 " + questions.size() + " 道题目均未通过校验（"
+                    + validationRuleHint(expectedKind) + "），请调整参考内容或减少生成数量后重试");
+        }
         return drafts;
+    }
+
+    private String validationRuleHint(TestQuestionKind kind) {
+        return switch (kind) {
+            case SINGLE -> "单选需 2 到 6 个选项且恰好 1 个正确答案";
+            case MULTIPLE -> "多选需 2 到 6 个选项且至少 2 个正确答案";
+            case BLANK -> "填空需用 ____ 表示空格，且答案数量与空格数量一致";
+        };
     }
 
     private String chapterSystemPrompt() {

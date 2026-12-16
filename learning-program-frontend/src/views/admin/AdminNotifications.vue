@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
 import {MagicStick, Message} from '@element-plus/icons-vue'
-import {ElMessage} from 'element-plus'
+import {ElMessage, ElNotification} from 'element-plus'
 import {useI18n} from 'vue-i18n'
 import {get, post} from '@/net'
 
@@ -57,8 +57,21 @@ function generateNotificationDraft() {
     form.title = data.title
     form.content = data.content
     ElMessage.success(t('admin.aiNotificationDraftApplied'))
+  }, (message, status) => {
+    aiGenerating.value = false
+    notifyDraftFailed(message || (status === 429 ? t('admin.aiRateLimited') : t('admin.aiUnknownError')))
   }, () => {
     aiGenerating.value = false
+    notifyDraftFailed(t('admin.aiNetworkError'))
+  })
+}
+
+function notifyDraftFailed(detail: string) {
+  ElNotification.error({
+    title: t('admin.aiNotificationFailedTitle'),
+    message: detail,
+    duration: 8000,
+    showClose: true,
   })
 }
 

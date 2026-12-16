@@ -152,7 +152,7 @@ MySQL 与 Redis 的连接信息通过环境变量注入，仓库内的 `applicat
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | RabbitMQ 地址 | `127.0.0.1` / `5672` |
 | `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` | RabbitMQ 账号 | `guest` / `guest` |
 | `AI_ENABLED` | 是否启用管理端 AI 辅助能力 | `false`（关闭） |
-| `AI_BASE_URL` | OpenAI 兼容接口地址（OpenAI / DeepSeek / 通义千问兼容模式 / Ollama） | `https://api.openai.com/v1` |
+| `AI_BASE_URL` | OpenAI 兼容接口地址（OpenAI / DeepSeek / 通义千问兼容模式 / Ollama）；可填基础地址 `.../v1`，也可填完整地址 `.../v1/chat/completions` | `https://api.openai.com/v1` |
 | `AI_API_KEY` | 模型服务密钥；本地 Ollama 可不填 | 空 |
 | `AI_MODEL` | 模型名称 | `gpt-4o-mini` |
 | `AI_TIMEOUT_SECONDS` | 单次模型请求超时（秒） | `60` |
@@ -168,6 +168,8 @@ MySQL 与 Redis 的连接信息通过环境变量注入，仓库内的 `applicat
 > 「AI 出题 / AI 摘要 / AI 生成文案」按钮会返回“AI 功能未启用”的提示，不影响其他功能。
 > 启用时填写任意 OpenAI 兼容的 `/chat/completions` 服务地址、密钥与模型名即可；使用本地 Ollama 时
 > 可设置 `AI_BASE_URL=http://127.0.0.1:11434/v1`、`AI_MODEL=<本地模型名>`，`AI_API_KEY` 留空。
+> `AI_BASE_URL` 同时兼容基础地址与完整接口地址（`/v1/chat/completions`），不会重复拼接路径；
+> 模型调用失败时，后端会把超时、连接失败、上游 HTTP 状态与错误原因写入异常响应，管理后台以通知和弹窗内提示展示。
 
 bash / zsh 设置示例：
 

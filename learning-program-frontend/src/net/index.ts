@@ -286,8 +286,9 @@ function post<T>(
     data: unknown,
     success: SuccessCallback<T>,
     failure: FailureCallback = defaultFailure,
+    error?: ErrorCallback,
 ): void {
-    internalPost<T>(url, data, accessHeader(), success, failure)
+    internalPost<T>(url, data, accessHeader(), success, failure, true, error)
 }
 
 function publicPost<T>(

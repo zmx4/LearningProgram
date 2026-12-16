@@ -80,6 +80,84 @@ class OpenAiCompatibleAiClientTest {
                     () -> client.chat("system", "user"));
 
             assertTrue(exception.getMessage().contains("HTTP 401"));
+            assertTrue(exception.getMessage().contains("invalid api key"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void chatAcceptsFullChatCompletionsEndpointWithoutDuplicatingPath() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            byte[] response = "{\"choices\":[{\"message\":{\"content\":\"完整地址可用\"}}]}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        try {
+            OpenAiCompatibleAiClient client = new OpenAiCompatibleAiClient(
+                    properties(server, "/v1/chat/completions/"));
+
+            assertEquals("完整地址可用", client.chat("system", "user"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void resolveEndpointSupportsBaseUrlFullUrlAndCommonTypos() {
+        assertEquals("http://127.0.0.1:8090/v1/chat/completions",
+                OpenAiCompatibleAiClient.resolveEndpoint("http://127.0.0.1:8090/v1"));
+        assertEquals("http://127.0.0.1:8090/v1/chat/completions",
+                OpenAiCompatibleAiClient.resolveEndpoint("http://127.0.0.1:8090/v1/chat/completions"));
+        assertEquals("http://127.0.0.1:8090/v1/chat/completions",
+                OpenAiCompatibleAiClient.resolveEndpoint("http://127.0.0.1/:8090/v1/chat/completions"));
+        assertEquals("https://api.example.com/chat/completions",
+                OpenAiCompatibleAiClient.resolveEndpoint(" https://api.example.com/ "));
+    }
+
+    @Test
+    void chatReportsPlainTextGatewayErrorInMessage() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            byte[] response = "upstream connect failed: connection timed out".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(502, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        try {
+            OpenAiCompatibleAiClient client = new OpenAiCompatibleAiClient(properties(server, "/v1"));
+
+            AiUnavailableException exception = assertThrows(AiUnavailableException.class,
+                    () -> client.chat("system", "user"));
+
+            assertTrue(exception.getMessage().contains("HTTP 502"));
+            assertTrue(exception.getMessage().contains("upstream connect failed"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void chatReports404HintWhenUpstreamBodyHasNoDetail() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            OpenAiCompatibleAiClient client = new OpenAiCompatibleAiClient(properties(server, "/v1"));
+
+            AiUnavailableException exception = assertThrows(AiUnavailableException.class,
+                    () -> client.chat("system", "user"));
+
+            assertTrue(exception.getMessage().contains("HTTP 404"));
+            assertTrue(exception.getMessage().contains("AI_BASE_URL"));
         } finally {
             server.stop(0);
         }

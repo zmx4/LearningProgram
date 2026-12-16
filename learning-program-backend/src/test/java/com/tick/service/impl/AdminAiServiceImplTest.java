@@ -78,7 +78,10 @@ class AdminAiServiceImplTest {
         request.setMaterial("测试材料");
         request.setCount(1);
 
-        assertThrows(AiUnavailableException.class, () -> service.generateQuestions(request));
+        AiUnavailableException exception = assertThrows(AiUnavailableException.class,
+                () -> service.generateQuestions(request));
+        assertTrue(exception.getMessage().contains("均未通过校验"));
+        assertTrue(exception.getMessage().contains("单选"));
     }
 
     @Test

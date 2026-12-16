@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
 import {ArrowDown, ArrowUp, Delete, Edit, MagicStick, Notebook, Plus, Reading, View} from '@element-plus/icons-vue'
-import {ElMessage, ElMessageBox} from 'element-plus'
+import {ElMessage, ElMessageBox, ElNotification} from 'element-plus'
 import {useI18n} from 'vue-i18n'
 import {del, get, post, put} from '@/net'
 import {renderMarkdown} from '@/utils/markdown'
@@ -77,8 +77,21 @@ function requestChapterSummary(index: number) {
     summaryText.value = data.summary
     summaryTargetIndex.value = index
     summaryVisible.value = true
+  }, (message, status) => {
+    summarizingIndex.value = null
+    notifySummaryFailed(message || (status === 429 ? t('admin.aiRateLimited') : t('admin.aiUnknownError')))
   }, () => {
     summarizingIndex.value = null
+    notifySummaryFailed(t('admin.aiNetworkError'))
+  })
+}
+
+function notifySummaryFailed(detail: string) {
+  ElNotification.error({
+    title: t('admin.aiSummaryFailedTitle'),
+    message: detail,
+    duration: 8000,
+    showClose: true,
   })
 }
 

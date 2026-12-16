@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
 import {Collection, Delete, Edit, EditPen, MagicStick, Plus, View} from '@element-plus/icons-vue'
-import {ElMessage, ElMessageBox} from 'element-plus'
+import {ElMessage, ElMessageBox, ElNotification} from 'element-plus'
 import {useI18n} from 'vue-i18n'
 import {del, get, post, put} from '@/net'
 import {renderMarkdown} from '@/utils/markdown'
@@ -82,6 +82,8 @@ const typeForm = reactive({
 const aiVisible = ref(false)
 const aiGenerating = ref(false)
 const aiDrafts = ref<AiQuestionDraft[]>([])
+const aiError = ref('')
+const aiNotice = ref<{ type: 'success' | 'warning'; title: string; description: string } | null>(null)
 const aiForm = reactive({
   kind: 'single',
   count: 3,
@@ -268,25 +270,90 @@ function openAiDialog() {
   aiForm.material = ''
   aiDrafts.value = []
   aiGenerating.value = false
+  aiError.value = ''
+  aiNotice.value = null
   aiVisible.value = true
 }
 
+function describeAiFailure(message?: string, status?: number): string {
+  const detail = message?.trim()
+  if (detail) {
+    return detail
+  }
+  switch (status) {
+    case 429:
+      return t('admin.aiRateLimited')
+    case 401:
+      return t('admin.aiUnauthorized')
+    case 403:
+      return t('admin.aiForbidden')
+    default:
+      return t('admin.aiUnknownError')
+  }
+}
+
+function failAiGenerate(message?: string, status?: number) {
+  aiGenerating.value = false
+  aiNotice.value = null
+  aiDrafts.value = []
+  const detail = describeAiFailure(message, status)
+  aiError.value = detail
+  ElNotification.error({
+    title: t('admin.aiGenerateFailedTitle'),
+    message: detail,
+    duration: 8000,
+    showClose: true,
+  })
+}
+
 function generateAiQuestions() {
+  if (aiGenerating.value) return
   if (!aiForm.material.trim()) {
     ElMessage.warning(t('admin.aiTopicRequired'))
     return
   }
+  const requestedCount = aiForm.count
   aiGenerating.value = true
   aiDrafts.value = []
+  aiError.value = ''
+  aiNotice.value = null
   post<AiQuestionDraft[]>('/api/admin/ai/questions/generate', {
     kind: aiForm.kind,
     material: aiForm.material,
-    count: aiForm.count,
+    count: requestedCount,
   }, (data) => {
-    aiDrafts.value = data
     aiGenerating.value = false
+    const drafts = data ?? []
+    aiDrafts.value = drafts
+    if (!drafts.length) {
+      failAiGenerate(t('admin.aiGenerateEmpty'))
+      return
+    }
+    if (drafts.length < requestedCount) {
+      const title = t('admin.aiGeneratePartialTitle')
+      const description = t('admin.aiGeneratePartialMessage', {count: drafts.length, requested: requestedCount})
+      aiNotice.value = {type: 'warning', title, description}
+      ElNotification.warning({
+        title,
+        message: description,
+        duration: 8000,
+        showClose: true,
+      })
+      return
+    }
+    const title = t('admin.aiGenerateSuccessTitle')
+    const description = t('admin.aiGenerateSuccessMessage', {count: drafts.length})
+    aiNotice.value = {type: 'success', title, description}
+    ElNotification.success({
+      title,
+      message: description,
+      duration: 4500,
+      showClose: true,
+    })
+  }, (message, status) => {
+    failAiGenerate(message, status)
   }, () => {
-    aiGenerating.value = false
+    failAiGenerate(t('admin.aiNetworkError'))
   })
 }
 
@@ -387,8 +454,32 @@ onMounted(() => {
               :placeholder="t('admin.aiTopicPlaceholder')"/>
         </el-form-item>
       </el-form>
+      <div class="ai-feedback">
+        <el-alert
+            v-if="aiGenerating"
+            type="info"
+            :closable="false"
+            show-icon
+            :title="t('admin.aiGenerateWaitingTitle')"
+            :description="t('admin.aiGenerateWaitingHint', {count: aiForm.count, kind: kindLabel(aiForm.kind)})"/>
+        <el-alert
+            v-else-if="aiError"
+            type="error"
+            :closable="false"
+            show-icon
+            :title="t('admin.aiGenerateFailedTitle')"
+            :description="aiError"/>
+        <el-alert
+            v-else-if="aiNotice"
+            :type="aiNotice.type"
+            :closable="false"
+            show-icon
+            :title="aiNotice.title"
+            :description="aiNotice.description"/>
+      </div>
       <div class="ai-actions">
-        <el-button type="primary" :icon="MagicStick" :loading="aiGenerating" @click="generateAiQuestions">
+        <el-button type="primary" :icon="MagicStick" :loading="aiGenerating" :disabled="aiGenerating"
+                   @click="generateAiQuestions">
           {{ aiGenerating ? t('admin.aiGenerating') : t('admin.aiGenerate') }}
         </el-button>
       </div>
@@ -600,6 +691,14 @@ onMounted(() => {
 .ai-actions {
   display: flex;
   justify-content: flex-end;
+}
+
+.ai-feedback {
+  margin-top: 12px;
+}
+
+.ai-feedback:empty {
+  display: none;
 }
 
 .ai-drafts {
