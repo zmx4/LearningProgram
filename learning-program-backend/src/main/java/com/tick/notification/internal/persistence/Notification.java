@@ -1,4 +1,4 @@
-package com.tick.entity.dto;
+package com.tick.notification.internal.persistence;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.Date;
 
@@ -29,7 +28,6 @@ public class Notification {
     private String link;
     private String type;
     @TableField("is_read")
-    @JsonProperty("read")
     private Boolean readStatus;
     @TableField("created_at")
     private Date createdAt;

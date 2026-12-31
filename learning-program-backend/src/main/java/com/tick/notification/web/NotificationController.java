@@ -1,9 +1,7 @@
-package com.tick.controller;
+package com.tick.notification.web;
 
 import com.tick.entity.RestBean;
-import com.tick.entity.dto.Notification;
-import com.tick.entity.vo.response.NotificationListVO;
-import com.tick.service.NotificationService;
+import com.tick.notification.internal.NotificationService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,9 +26,11 @@ public class NotificationController {
 
     @GetMapping
     public RestBean<NotificationListVO> list(@RequestAttribute("id") Integer accountId) {
-        List<Notification> notifications = notificationService.findByAccountId(accountId);
+        List<NotificationItemVO> notifications = notificationService.findByAccountId(accountId).stream()
+                .map(NotificationItemVO::from)
+                .toList();
         long unreadCount = notifications.stream()
-                .filter(notification -> !Boolean.TRUE.equals(notification.getReadStatus()))
+                .filter(notification -> !Boolean.TRUE.equals(notification.read()))
                 .count();
         return RestBean.success(new NotificationListVO(notifications, unreadCount));
     }

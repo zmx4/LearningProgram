@@ -11,11 +11,12 @@ import com.tick.exception.ConflictException;
 import com.tick.mail.EmailCodeService;
 import com.tick.mail.MailType;
 import com.tick.mapper.AccountMapper;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.ratelimit.RateLimit;
 import com.tick.security.password.PasswordGenerator;
 import com.tick.security.password.PasswordPolicy;
 import com.tick.service.AccountService;
-import com.tick.service.NotificationService;
 import jakarta.annotation.Resource;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,13 +37,16 @@ import java.util.Objects;
 @Service
 public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> implements AccountService {
 
+    private static final NotificationMessage WELCOME = new NotificationMessage("欢迎加入学习平台",
+            "你的账号已经创建成功，开始规划今天的学习内容吧。", null, "system");
+
     @Value("${spring.security.email.enable}")
     boolean enabledEmailVerification;
 
     @Resource
     PasswordEncoder encoder;
     @Resource
-    private NotificationService notificationService;
+    private NotificationWriter notificationWriter;
     @Resource
     private PasswordPolicy passwordPolicy;
     @Resource
@@ -131,16 +135,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         String password = encoder.encode(vo.getPassword());
         Account account = new Account(null, username, password, email, null, null, "user", new Date());
         if (this.save(account)) {
-            notificationService.save(new com.tick.entity.dto.Notification(
-                    null,
-                    account.getId(),
-                    "欢迎加入学习平台",
-                    "你的账号已经创建成功，开始规划今天的学习内容吧。",
-                    null,
-                    "system",
-                    false,
-                    new Date()
-            ));
+            notificationWriter.send(account.getId(), WELCOME);
             return null;
         } else {
             return "内部错误,请联系管理员";
@@ -156,16 +151,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         if (policyMessage != null) return policyMessage;
         Account account = new Account(null, username, encoder.encode(password), email, null, null, "user", new Date());
         if (this.save(account)) {
-            notificationService.save(new com.tick.entity.dto.Notification(
-                    null,
-                    account.getId(),
-                    "欢迎加入学习平台",
-                    "你的账号已经创建成功，开始规划今天的学习内容吧。",
-                    null,
-                    "system",
-                    false,
-                    new Date()
-            ));
+            notificationWriter.send(account.getId(), WELCOME);
             return null;
         } else {
             return "内部错误,请联系管理员";
@@ -196,16 +182,8 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         String newPassword = passwordGenerator.generate();
         account.setPassword(encoder.encode(newPassword));
         if (!this.updateById(account)) return null;
-        notificationService.save(new com.tick.entity.dto.Notification(
-                null,
-                account.getId(),
-                "登录密码已重置",
-                "管理员重置了你的账号密码，请使用新密码登录后及时修改。",
-                null,
-                "system",
-                false,
-                new Date()
-        ));
+        notificationWriter.send(account.getId(), new NotificationMessage("登录密码已重置",
+                "管理员重置了你的账号密码，请使用新密码登录后及时修改。", null, "system"));
         return newPassword;
     }
 

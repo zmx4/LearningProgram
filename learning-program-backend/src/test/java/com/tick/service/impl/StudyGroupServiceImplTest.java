@@ -12,9 +12,9 @@ import com.tick.mapper.StudyGroupJoinRequestMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
 import com.tick.service.AvatarService;
-import com.tick.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -50,7 +50,7 @@ class StudyGroupServiceImplTest {
                 mock(GroupMemberVisitMapper.class),
                 joinRequestMapper,
                 memberQuery,
-                mock(NotificationService.class),
+                mock(NotificationWriter.class),
                 mock(ApplicationEventPublisher.class));
     }
 

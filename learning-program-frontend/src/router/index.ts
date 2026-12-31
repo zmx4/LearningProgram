@@ -1,5 +1,6 @@
 import { createMemoryHistory, createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { currentRole, unauthorized } from '@/net'
+import { notificationRoute } from '@/features/notification'
 
 /** 路由表：welcome 为登录注册壳，MainView 承载登录后页面（含侧边栏），AdminView 承载管理员后台。 */
 const routes: RouteRecordRaw[] = [
@@ -36,13 +37,7 @@ const routes: RouteRecordRaw[] = [
     },{
         path: '/notifications',
         component: () => import('@/views/MainView.vue'),
-        children: [
-            {
-                path: '',
-                name: 'notifications',
-                component: () => import('@/views/page/NotificationPage.vue')
-            }
-        ]
+        children: [notificationRoute]
     },{
         path: '/tests',
         component: () => import('@/views/MainView.vue'),

@@ -4,8 +4,8 @@ import com.tick.entity.dto.Account;
 import com.tick.entity.dto.DiscussionPost;
 import com.tick.exception.NotFoundException;
 import com.tick.mapper.DiscussionCommentMapper;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
-import com.tick.service.NotificationService;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,7 +25,7 @@ class DiscussionServiceDeleteTest {
         return spy(new DiscussionServiceImpl(
                 mock(DiscussionCommentMapper.class),
                 accountService,
-                mock(NotificationService.class)));
+                mock(NotificationWriter.class)));
     }
 
     private DiscussionPost post(int id, int authorId) {

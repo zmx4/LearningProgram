@@ -1,12 +1,16 @@
-package com.tick.controller;
+package com.tick.notification.web;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
@@ -19,6 +23,9 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -44,7 +51,8 @@ class NotificationContractTest {
         EmbeddedDatabase dataSource() {
             return new EmbeddedDatabaseBuilder().generateUniqueName(true)
                     .setType(EmbeddedDatabaseType.H2).setScriptEncoding("UTF-8")
-                    .addScript("classpath:notifications/schema.sql").build();
+                    .addScript("classpath:notifications/schema.sql")
+                    .addScript("classpath:notifications/recipients.sql").build();
         }
     }
 
@@ -115,6 +123,29 @@ class NotificationContractTest {
             assertUnread(7, 0);
         }
         assertUnread(8, 1);
+    }
+
+    record Audience(String target, List<Integer> recipients) {}
+
+    static Stream<Audience> audiences() {
+        return Stream.of(new Audience("all", List.of(7, 8, 9)), new Audience("role", List.of(7, 8)),
+                new Audience("users", List.of(8)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("audiences")
+    void broadcastsOnlyToMatchingAccounts(Audience audience, @Autowired JdbcTemplate jdbc) throws Exception {
+        mvc.perform(post("/api/admin/notifications").with(user("teacher9").roles("admin"))
+                        .requestAttr("id", 9).contentType(MediaType.APPLICATION_JSON).content("""
+                            {"title":" 课堂提醒 ","content":" 请复习 ","type":" ",
+                             "targetType":"%s","targetRole":"user","userIds":[8,8,404]}
+                            """.formatted(audience.target())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.sentCount").value(audience.recipients().size()));
+        assertEquals(audience.recipients(), jdbc.queryForList("""
+                SELECT account_id FROM db_notification WHERE title = '课堂提醒' AND content = '请复习'
+                AND type = 'system' AND link IS NULL AND is_read = FALSE ORDER BY account_id
+                """, Integer.class));
     }
 
     private void assertUnread(int accountId, int count) throws Exception {

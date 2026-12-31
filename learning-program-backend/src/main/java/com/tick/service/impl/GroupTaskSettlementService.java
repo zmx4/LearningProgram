@@ -9,8 +9,9 @@ import com.tick.entity.dto.StudyGroupMessage;
 import com.tick.mapper.GroupTaskFinishMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountPointsService;
-import com.tick.service.NotificationService;
 import com.tick.service.impl.group.GroupTaskCompletionContext;
 import com.tick.service.impl.group.GroupTaskItemState;
 import org.springframework.dao.DuplicateKeyException;
@@ -34,7 +35,7 @@ public class GroupTaskSettlementService {
     private final StudyGroupMapper groupMapper;
     private final GroupTaskCompletionService completionService;
     private final AccountPointsService accountPointsService;
-    private final NotificationService notificationService;
+    private final NotificationWriter notificationWriter;
 
     public GroupTaskSettlementService(StudyGroupMemberQuery memberQuery,
                                       StudyGroupMessageMapper messageMapper,
@@ -42,14 +43,14 @@ public class GroupTaskSettlementService {
                                       StudyGroupMapper groupMapper,
                                       GroupTaskCompletionService completionService,
                                       AccountPointsService accountPointsService,
-                                      NotificationService notificationService) {
+                                      NotificationWriter notificationWriter) {
         this.memberQuery = memberQuery;
         this.messageMapper = messageMapper;
         this.finishMapper = finishMapper;
         this.groupMapper = groupMapper;
         this.completionService = completionService;
         this.accountPointsService = accountPointsService;
-        this.notificationService = notificationService;
+        this.notificationWriter = notificationWriter;
     }
 
     /**
@@ -108,9 +109,9 @@ public class GroupTaskSettlementService {
                 }
                 accountPointsService.addPoints(accountId, points);
                 if (group != null && !accountId.equals(group.getOwnerId())) {
-                    notificationService.create(group.getOwnerId(), "小组成员完成了学习任务",
+                    notificationWriter.send(group.getOwnerId(), new NotificationMessage("小组成员完成了学习任务",
                             (group.getName() + "：" + task.getTitle() + "，获得 " + points + " 积分"),
-                            "/groups/" + group.getId(), "group_task_finished");
+                            "/groups/" + group.getId(), "group_task_finished"));
                 }
             }
         }

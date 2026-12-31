@@ -1,7 +1,6 @@
-package com.tick.mapper;
+package com.tick.notification.internal.persistence;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tick.entity.dto.Notification;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper

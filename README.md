@@ -81,11 +81,13 @@ LearningProgram/
 │       ├── exception/           # 业务语义异常（404 / 409）
 │       ├── filter/              # CORS、JWT 等过滤器
 │       ├── mapper/              # MyBatis-Plus Mapper
+│       ├── notification/        # 站内通知模块及公开发送接口
 │       ├── security/            # 密码策略、密码生成等安全组件
 │       ├── service/             # 业务逻辑
 │       └── utils/               # JWT 等工具类
 ├── learning-program-frontend/   # Vue 前端
 │   ├── src/components/          # 复用组件
+│   ├── src/features/notification/ # 通知页、请求与未读提示
 │   ├── src/i18n/                # i18n 配置和语言包
 │   ├── src/net/                 # Axios 请求及认证状态处理
 │   ├── src/router/              # 前端路由和路由守卫

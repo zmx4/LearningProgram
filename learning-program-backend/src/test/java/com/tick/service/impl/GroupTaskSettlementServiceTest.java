@@ -12,8 +12,9 @@ import com.tick.entity.dto.StudyGroupMessage;
 import com.tick.mapper.GroupTaskFinishMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountPointsService;
-import com.tick.service.NotificationService;
 import com.tick.service.impl.group.GroupTaskCompletionContext;
 import com.tick.service.impl.group.GroupTaskItemState;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -43,7 +44,7 @@ class GroupTaskSettlementServiceTest {
     private final StudyGroupMapper groupMapper = mock(StudyGroupMapper.class);
     private final GroupTaskCompletionService completionService = mock(GroupTaskCompletionService.class);
     private final AccountPointsService pointsService = mock(AccountPointsService.class);
-    private final NotificationService notificationService = mock(NotificationService.class);
+    private final NotificationWriter notificationWriter = mock(NotificationWriter.class);
     private final LocalDateTime joinedAt = LocalDateTime.of(2026, 11, 1, 9, 0);
     private final StudyGroupMember membership = new StudyGroupMember();
     private final StudyGroupMessage task = new StudyGroupMessage();
@@ -52,7 +53,7 @@ class GroupTaskSettlementServiceTest {
 
     private GroupTaskSettlementService service() {
         return new GroupTaskSettlementService(memberQuery, messageMapper, finishMapper, groupMapper,
-                completionService, pointsService, notificationService);
+                completionService, pointsService, notificationWriter);
     }
 
     @BeforeAll
@@ -111,8 +112,8 @@ class GroupTaskSettlementServiceTest {
 
         verify(finishMapper).insert(any(GroupTaskFinish.class));
         verify(pointsService).addPoints(2, 1);
-        verify(notificationService).create(1, "小组成员完成了学习任务",
-                "测试小组：本周任务，获得 1 积分", "/groups/10", "group_task_finished");
+        verify(notificationWriter).send(1, new NotificationMessage("小组成员完成了学习任务",
+                "测试小组：本周任务，获得 1 积分", "/groups/10", "group_task_finished"));
     }
 
     @Test
@@ -123,7 +124,7 @@ class GroupTaskSettlementServiceTest {
         service().settleForAccount(2);
 
         verify(finishMapper, never()).insert(any(GroupTaskFinish.class));
-        verifyNoInteractions(pointsService, notificationService);
+        verifyNoInteractions(pointsService, notificationWriter);
     }
 
     @Test
@@ -134,6 +135,6 @@ class GroupTaskSettlementServiceTest {
 
         service().settleForAccount(2);
 
-        verifyNoInteractions(pointsService, notificationService);
+        verifyNoInteractions(pointsService, notificationWriter);
     }
 }

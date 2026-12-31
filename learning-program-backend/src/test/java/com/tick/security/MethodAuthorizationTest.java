@@ -5,9 +5,9 @@ import com.tick.entity.RestBean;
 import com.tick.entity.dto.Account;
 import com.tick.entity.vo.request.AdminBatchCreateVO;
 import com.tick.entity.vo.response.BatchCreateResultVO;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
 import com.tick.service.AdminService;
-import com.tick.service.NotificationService;
 import com.tick.service.impl.AdminServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -114,13 +114,13 @@ class MethodAuthorizationTest {
         }
 
         @Bean
-        NotificationService notificationService() {
-            return mock(NotificationService.class);
+        NotificationWriter notificationWriter() {
+            return mock(NotificationWriter.class);
         }
 
         @Bean
-        AdminService adminService(AccountService accountService, NotificationService notificationService) {
-            return new AdminServiceImpl(accountService, notificationService);
+        AdminService adminService(AccountService accountService, NotificationWriter notificationWriter) {
+            return new AdminServiceImpl(accountService, notificationWriter);
         }
 
         @Bean

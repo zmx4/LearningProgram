@@ -26,7 +26,8 @@ import com.tick.mapper.StudyGroupJoinRequestMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
-import com.tick.service.NotificationService;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.StudyGroupService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -62,7 +63,7 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
     private final GroupMemberVisitMapper visitMapper;
     private final StudyGroupJoinRequestMapper joinRequestMapper;
     private final StudyGroupMemberQuery memberQuery;
-    private final NotificationService notificationService;
+    private final NotificationWriter notificationWriter;
     private final ApplicationEventPublisher eventPublisher;
 
     public StudyGroupServiceImpl(StudyGroupMemberMapper memberMapper,
@@ -70,14 +71,14 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                                  GroupMemberVisitMapper visitMapper,
                                  StudyGroupJoinRequestMapper joinRequestMapper,
                                  StudyGroupMemberQuery memberQuery,
-                                 NotificationService notificationService,
+                                 NotificationWriter notificationWriter,
                                  ApplicationEventPublisher eventPublisher) {
         this.memberMapper = memberMapper;
         this.messageMapper = messageMapper;
         this.visitMapper = visitMapper;
         this.joinRequestMapper = joinRequestMapper;
         this.memberQuery = memberQuery;
-        this.notificationService = notificationService;
+        this.notificationWriter = notificationWriter;
         this.eventPublisher = eventPublisher;
     }
 
@@ -209,9 +210,9 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
             throw new IllegalArgumentException("你已经在该小组中");
         }
         String memberName = memberQuery.usernames(List.of(accountId)).get(accountId);
-        notificationService.create(group.getOwnerId(), "有新成员加入学习小组",
+        notificationWriter.send(group.getOwnerId(), new NotificationMessage("有新成员加入学习小组",
                 (memberName == null ? "新成员" : memberName) + " 加入了 " + group.getName(),
-                "/groups/" + group.getId(), "group_member_joined");
+                "/groups/" + group.getId(), "group_member_joined"));
         return new GroupJoinResultVO(GroupJoinResultVO.STATUS_JOINED,
                 toVO(group, StudyGroupMember.ROLE_MEMBER, ownerName,
                         (int) memberQuery.memberCount(group.getId())));
@@ -264,9 +265,9 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
             joinRequestMapper.updateById(existing);
         }
         String applicant = memberQuery.usernames(List.of(accountId)).get(accountId);
-        notificationService.create(group.getOwnerId(), "有新的入组申请",
+        notificationWriter.send(group.getOwnerId(), new NotificationMessage("有新的入组申请",
                 (applicant == null ? "新用户" : applicant) + " 申请加入 " + group.getName(),
-                "/groups/" + group.getId(), "group_join_request");
+                "/groups/" + group.getId(), "group_join_request"));
     }
 
     @Override
@@ -320,11 +321,11 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
         joinRequestMapper.updateById(request);
         if (approve) {
             insertMember(groupId, request.getAccountId());
-            notificationService.create(request.getAccountId(), "入组申请已通过",
-                    "你已加入 " + group.getName(), "/groups/" + group.getId(), "group_join_approved");
+            notificationWriter.send(request.getAccountId(), new NotificationMessage("入组申请已通过",
+                    "你已加入 " + group.getName(), "/groups/" + group.getId(), "group_join_approved"));
         } else {
-            notificationService.create(request.getAccountId(), "入组申请未通过",
-                    "组长未通过你加入 " + group.getName() + " 的申请", "/groups", "group_join_rejected");
+            notificationWriter.send(request.getAccountId(), new NotificationMessage("入组申请未通过",
+                    "组长未通过你加入 " + group.getName() + " 的申请", "/groups", "group_join_rejected"));
         }
     }
 

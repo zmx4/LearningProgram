@@ -2,35 +2,22 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Message } from '@element-plus/icons-vue'
-import { get, post } from '@/net'
+import { fetchNotifications, markNotificationRead, markAllNotificationsRead } from '../api'
+import { useUnreadCount } from '../composables/useNotificationBadge'
+import type { NotificationItem } from '../types'
 import { useI18n } from 'vue-i18n'
 
-interface NotificationItem {
-  id: number
-  title: string
-  content: string
-  link: string | null
-  type: string
-  read: boolean
-  createdAt: string
-}
-
-interface NotificationResponse {
-  items: NotificationItem[]
-  unreadCount: number
-}
-
 const notifications = ref<NotificationItem[]>([])
-const unreadCount = ref(0)
+const { unreadCount, setUnreadCount } = useUnreadCount()
 const loading = ref(true)
 const router = useRouter()
 const { t } = useI18n()
 
 function loadNotifications() {
   loading.value = true
-  get<NotificationResponse>('/api/notifications', (data) => {
+  fetchNotifications((data) => {
     notifications.value = data.items
-    unreadCount.value = data.unreadCount
+    setUnreadCount(data.unreadCount)
     loading.value = false
   }, () => {
     loading.value = false
@@ -39,9 +26,10 @@ function loadNotifications() {
 
 function markRead(notification: NotificationItem) {
   if (notification.read) return
-  post<void>(`/api/notifications/${notification.id}/read`, null, () => {
+  markNotificationRead(notification.id, () => {
+    if (notification.read) return
     notification.read = true
-    unreadCount.value = Math.max(0, unreadCount.value - 1)
+    setUnreadCount(Math.max(0, unreadCount.value - 1))
   })
 }
 
@@ -55,9 +43,9 @@ function openNotification(notification: NotificationItem) {
 
 function markAllRead() {
   if (unreadCount.value === 0) return
-  post<void>('/api/notifications/read-all', null, () => {
+  markAllNotificationsRead(() => {
     notifications.value.forEach((notification) => { notification.read = true })
-    unreadCount.value = 0
+    setUnreadCount(0)
   })
 }
 

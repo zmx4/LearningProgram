@@ -1,23 +1,17 @@
-package com.tick.service;
+package com.tick.notification.internal;
 
-import com.baomidou.mybatisplus.spring.service.IService;
-import com.tick.entity.dto.Notification;
+import com.tick.notification.internal.persistence.Notification;
 
 import java.util.List;
 
 /**
  * 站内通知服务：按账号查询与已读状态维护。
  */
-public interface NotificationService extends IService<Notification> {
+public interface NotificationService {
     /**
      * 某账号的通知列表，按时间倒序。
      */
     List<Notification> findByAccountId(Integer accountId);
-
-    /**
-     * 创建一条站内通知。
-     */
-    void create(Integer accountId, String title, String content, String link, String type);
 
     /**
      * 当前账号未读通知数。

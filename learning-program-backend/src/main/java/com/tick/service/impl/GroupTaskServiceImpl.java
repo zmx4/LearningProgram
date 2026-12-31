@@ -26,9 +26,10 @@ import com.tick.mapper.LearningResourceMapper;
 import com.tick.mapper.QuestionSetMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.monitor.Monitored;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
 import com.tick.service.GroupTaskService;
-import com.tick.service.NotificationService;
 import com.tick.service.impl.group.GroupTaskCompletionContext;
 import com.tick.service.impl.group.GroupTaskItemState;
 import org.springframework.context.ApplicationEventPublisher;
@@ -69,7 +70,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
     private final AccountService accountService;
     private final GroupTaskCompletionService completionService;
     private final ApplicationEventPublisher eventPublisher;
-    private final NotificationService notificationService;
+    private final NotificationWriter notificationWriter;
 
     public GroupTaskServiceImpl(StudyGroupMemberQuery memberQuery,
                                 StudyGroupMessageMapper messageMapper,
@@ -81,7 +82,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                                 AccountService accountService,
                                 GroupTaskCompletionService completionService,
                                 ApplicationEventPublisher eventPublisher,
-                                NotificationService notificationService) {
+                                NotificationWriter notificationWriter) {
         this.memberQuery = memberQuery;
         this.messageMapper = messageMapper;
         this.taskItemMapper = taskItemMapper;
@@ -92,7 +93,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         this.accountService = accountService;
         this.completionService = completionService;
         this.eventPublisher = eventPublisher;
-        this.notificationService = notificationService;
+        this.notificationWriter = notificationWriter;
     }
 
     @Override
@@ -272,8 +273,8 @@ public class GroupTaskServiceImpl implements GroupTaskService {
             if (publisherId.equals(member.getAccountId())) {
                 continue;
             }
-            notificationService.create(member.getAccountId(), "小组发布了新学习任务",
-                    title, "/groups/" + groupId, "group_task_published");
+            notificationWriter.send(member.getAccountId(), new NotificationMessage("小组发布了新学习任务",
+                    title, "/groups/" + groupId, "group_task_published"));
         }
     }
 

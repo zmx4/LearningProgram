@@ -14,8 +14,8 @@ import com.tick.mapper.GroupTaskProgressMapper;
 import com.tick.mapper.LearningResourceMapper;
 import com.tick.mapper.QuestionSetMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
-import com.tick.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -41,13 +41,13 @@ class GroupTaskServiceImplTest {
     private final AccountService accountService = mock(AccountService.class);
     private final QuestionSetMapper questionSetMapper = mock(QuestionSetMapper.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
-    private final NotificationService notificationService = mock(NotificationService.class);
+    private final NotificationWriter notificationWriter = mock(NotificationWriter.class);
     private final GroupTaskCompletionService completionService = mock(GroupTaskCompletionService.class);
 
     private GroupTaskServiceImpl service() {
         return new GroupTaskServiceImpl(memberQuery, messageMapper, taskItemMapper, taskProgressMapper,
                 courseMapper, resourceMapper, questionSetMapper, accountService, completionService,
-                eventPublisher, notificationService);
+                eventPublisher, notificationWriter);
     }
 
     private StudyGroupMember member(int accountId, String role) {

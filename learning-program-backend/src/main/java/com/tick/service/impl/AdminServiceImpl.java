@@ -1,19 +1,18 @@
 package com.tick.service.impl;
 
 import com.tick.entity.dto.Account;
-import com.tick.entity.dto.Notification;
 import com.tick.entity.vo.request.AdminBatchCreateVO;
 import com.tick.entity.vo.request.AdminNotificationVO;
-import com.tick.entity.vo.response.BatchCreateResultVO;
 import com.tick.entity.vo.response.BatchCreateResultVO.BatchCreateError;
+import com.tick.entity.vo.response.BatchCreateResultVO;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
 import com.tick.service.AdminService;
-import com.tick.service.NotificationService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Set;
 
@@ -26,11 +25,11 @@ public class AdminServiceImpl implements AdminService {
     private static final Set<String> SUPPORTED_TARGETS = Set.of("all", "role", "users");
 
     private final AccountService accountService;
-    private final NotificationService notificationService;
+    private final NotificationWriter notificationWriter;
 
-    public AdminServiceImpl(AccountService accountService, NotificationService notificationService) {
+    public AdminServiceImpl(AccountService accountService, NotificationWriter notificationWriter) {
         this.accountService = accountService;
-        this.notificationService = notificationService;
+        this.notificationWriter = notificationWriter;
     }
 
     @Override
@@ -72,13 +71,10 @@ public class AdminServiceImpl implements AdminService {
             throw new IllegalArgumentException("发送范围内没有用户");
         }
         String type = vo.type() == null || vo.type().isBlank() ? "system" : vo.type().trim();
-        List<Notification> notifications = recipients.stream()
-                .map(account -> new Notification(
-                        null, account.getId(), vo.title().trim(), vo.content().trim(), null,
-                        type, false, new Date()))
-                .toList();
-        notificationService.saveBatch(notifications);
-        return notifications.size();
+        List<Integer> accountIds = recipients.stream().map(Account::getId).toList();
+        notificationWriter.sendBatch(accountIds, new NotificationMessage(
+                vo.title().trim(), vo.content().trim(), null, type));
+        return accountIds.size();
     }
 
     private String trim(String value) {

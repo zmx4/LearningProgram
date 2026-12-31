@@ -1,10 +1,12 @@
-package com.tick.service.impl;
+package com.tick.notification.internal;
 
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import com.tick.entity.dto.Notification;
-import com.tick.mapper.NotificationMapper;
-import com.tick.service.NotificationService;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
+import com.tick.notification.internal.persistence.Notification;
+import com.tick.notification.internal.persistence.NotificationMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.List;
@@ -14,7 +16,7 @@ import java.util.List;
  */
 @Service
 public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Notification>
-        implements NotificationService {
+        implements NotificationService, NotificationWriter {
 
     @Override
     public List<Notification> findByAccountId(Integer accountId) {
@@ -25,16 +27,25 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    public void create(Integer accountId, String title, String content, String link, String type) {
-        Notification notification = new Notification();
-        notification.setAccountId(accountId);
-        notification.setTitle(title);
-        notification.setContent(content);
-        notification.setLink(link);
-        notification.setType(type);
-        notification.setReadStatus(false);
-        notification.setCreatedAt(new Date());
-        save(notification);
+    public void send(Integer accountId, NotificationMessage message) {
+        if (!save(unread(accountId, message))) {
+            throw new IllegalStateException("通知写入失败");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void sendBatch(List<Integer> accountIds, NotificationMessage message) {
+        if (accountIds.isEmpty()) return;
+        List<Notification> notifications = accountIds.stream().map(id -> unread(id, message)).toList();
+        if (!saveBatch(notifications)) {
+            throw new IllegalStateException("批量通知写入失败");
+        }
+    }
+
+    private static Notification unread(Integer accountId, NotificationMessage message) {
+        return new Notification(null, accountId, message.title(), message.content(),
+                message.link(), message.type(), false, new Date());
     }
 
     @Override

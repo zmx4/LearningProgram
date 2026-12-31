@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.tick.entity.dto.Account;
 import com.tick.entity.dto.DiscussionComment;
 import com.tick.entity.dto.DiscussionPost;
-import com.tick.entity.dto.Notification;
 import com.tick.entity.vo.request.DiscussionCommentCreateVO;
 import com.tick.entity.vo.request.DiscussionPostCreateVO;
 import com.tick.entity.vo.response.DiscussionCommentVO;
@@ -15,15 +14,15 @@ import com.tick.entity.vo.response.DiscussionPostVO;
 import com.tick.exception.NotFoundException;
 import com.tick.mapper.DiscussionCommentMapper;
 import com.tick.mapper.DiscussionPostMapper;
+import com.tick.notification.api.NotificationMessage;
+import com.tick.notification.api.NotificationWriter;
 import com.tick.service.AccountService;
 import com.tick.service.DiscussionService;
-import com.tick.service.NotificationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,14 +50,14 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
 
     private final DiscussionCommentMapper discussionCommentMapper;
     private final AccountService accountService;
-    private final NotificationService notificationService;
+    private final NotificationWriter notificationWriter;
 
     public DiscussionServiceImpl(DiscussionCommentMapper discussionCommentMapper,
                                  AccountService accountService,
-                                 NotificationService notificationService) {
+                                 NotificationWriter notificationWriter) {
         this.discussionCommentMapper = discussionCommentMapper;
         this.accountService = accountService;
-        this.notificationService = notificationService;
+        this.notificationWriter = notificationWriter;
     }
 
     @Override
@@ -203,16 +202,9 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
             return;
         }
         String commenterName = authorNames(List.of(commenterId)).getOrDefault(commenterId, "某位同学");
-        Notification notification = new Notification(
-                null,
-                post.getAccountId(),
-                NOTIFICATION_TITLE,
+        notificationWriter.send(post.getAccountId(), new NotificationMessage(NOTIFICATION_TITLE,
                 commentNotification(commenterName, post.getTitle(), commentContent),
-                "/discussions/" + post.getId(),
-                NOTIFICATION_TYPE,
-                false,
-                new Date());
-        notificationService.save(notification);
+                "/discussions/" + post.getId(), NOTIFICATION_TYPE));
     }
 
     /** 通知正文，整体截断到 db_notification.content 的长度上限以内。 */

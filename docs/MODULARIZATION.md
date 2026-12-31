@@ -1,19 +1,22 @@
 # LearningProgram 模块化方案
 
-**已完成迁移前的通知契约和 SSR 基线，尚未搬迁业务代码。** 架构分析基于主仓库 `7a33b0b`，下文的新包名、接口和依赖规则为拟议设计。Tauri 作为独立客户端参与兼容验证。
+**站内通知试点已完成代码迁移。** 后端的公开入口是 [NotificationWriter](../learning-program-backend/src/main/java/com/tick/notification/api/NotificationWriter.java)，Web 通过 [features/notification](../learning-program-frontend/src/features/notification/index.ts) 接入通知路由和铃铛。Tauri 仍在独立仓库维护。下一批从统一学习活动事件开始，其他业务包名与接口仍为设计目标。
 
 ### 迁移前后如何验证
 
-| 工作目录 | 命令 | 迁移前结果 |
+| 工作目录 | 命令 | 通知试点结果 |
 | --- | --- | --- |
-| `learning-program-backend` | `.\mvnw.cmd test` | 原有 176 项和新增 6 项均通过。单独验证通知可执行 `.\mvnw.cmd test -Dtest=NotificationContractTest` |
+| `learning-program-backend` | `.\mvnw.cmd clean test` | 迁移前 182 项，迁移后 188 项通过。单独验证通知可执行 `.\mvnw.cmd test -Dtest=NotificationContractTest` |
+| `learning-program-frontend` | `pnpm run test:modules` | Vue、TS 跨模块导入检查通过，覆盖别名、相对路径、重导出和字面量动态导入 |
 | `learning-program-frontend` | `pnpm run build` | 类型检查和生产构建通过 |
 | `learning-program-frontend` | `pnpm run test:ssr` | 重新构建 SSR 后，首页、通知、小组详情、讨论详情、排行榜和管理端通知这 6 条路由均通过 |
 | 独立 Tauri 仓库的 `learning-app` | `pnpm run build` | 前端构建通过，Vite 提示存在超过 500 kB 的分块 |
 
-[通知契约测试](../learning-program-backend/src/test/java/com/tick/controller/NotificationContractTest.java)通过 MockMvc 调用四条真实路由，对列表严格比对[脱敏 JSON](../learning-program-backend/src/test/resources/notifications/list.json)。测试使用模拟登录身份、实际 Spring Security 规则和独立 H2 内存库，事务逐例回滚。测试省略 JWT 签发、Redis 限流和 MySQL 特有行为。迁移时保留样例，用它识别接口差异。
+[通知契约测试](../learning-program-backend/src/test/java/com/tick/notification/web/NotificationContractTest.java)通过 MockMvc 调用四条真实路由，对列表严格比对[脱敏 JSON](../learning-program-backend/src/test/resources/notifications/list.json)。测试使用模拟登录身份、实际 Spring Security 规则和独立 H2 内存库，事务逐例回滚。测试省略 JWT 签发、Redis 限流和 MySQL 特有行为。管理员群发覆盖全部、角色和指定用户，核对入库对象与 `sentCount`。
 
-[SSR 测试](../learning-program-frontend/tests/ssr-routes.test.mjs)检查目标页面是否参与渲染，以及客户端清单里的页面脚本和样式是否存在。目录迁移时保持页面文件名即可复用。登录后交互、浏览器水合、桌面原生会话和真实 MySQL 并发结算仍需在对应批次联调。
+[ArchUnit 测试](../learning-program-backend/src/test/java/com/tick/notification/NotificationArchitectureTest.java)限制其他业务只能引用 `notification.api`，并检查公开接口不依赖持久化类型。[小组结算测试](../learning-program-backend/src/test/java/com/tick/service/impl/GroupTaskSettlementTransactionTest.java)在独立 H2 库中阻止组长收信，验证完成台账与积分一起回滚。解除约束后连续结算两次，只增加一份积分和一条通知。
+
+[SSR 测试](../learning-program-frontend/tests/ssr-routes.test.mjs)检查目标页面是否参与渲染，以及客户端清单里的页面脚本和样式是否存在。目录迁移时保持页面文件名即可复用。另用同一份列表样例、模拟网络和路由回调检查了 Web 与 Tauri 通知页的空链接、小组跳转和已读操作。真实浏览器水合、桌面原生会话和 MySQL 并发结算仍待联调。
 
 ## 1. 决策与范围
 
@@ -21,7 +24,7 @@
 
 沿用[小组共学主线](./GROUP_FIRST_REFACTOR.md)和[后端维护指南](./BACKEND.md)中的结算机制。外部 API、权限、路由名称、表结构、安装与启动命令保持兼容。暂缓拆 Maven 子模块、引入新消息队列、合并客户端仓库。若边界稳定后仍有构建隔离需求，再评估 Maven 多模块。
 
-| 现状 | 迁移重点 |
+| 迁移前基线（`7a33b0b`） | 迁移重点 |
 | --- | --- |
 | 后端有 290 个生产 Java 文件，26 个 Controller 和 31 个 Mapper，主要按技术层集中存放 | 让每项业务拥有自己的接口、实现、持久化和测试。已有的邮件、存储、审计等能力保留原有职责 |
 | `GroupTaskCompletionService` 直接读取课程章节、进度、资源访问、测试记录，`GroupTaskServiceImpl` 直接校验课程、资源、题集 | 先由数据所属模块提供批量查询，再切换小组调用方，保留现有判定策略 |
@@ -99,7 +102,7 @@ com.tick/
 
 Web 使用 `src/features/<业务名>/`，按需放置 `api.ts`、`types.ts`、`pages/`、`components/`、`composables/` 和公开入口 `index.ts`。分三步迁移。
 
-1. 在 `features/notification/api.ts` 封装列表、未读数、单条已读和全部已读。`MainView.vue` 与通知页共用请求和类型。保留 `@/net` 的会话、错误处理与跳转约定，不在本次改写请求风格。
+1. **通知已迁移。** `features/notification/api.ts` 封装列表、未读数、单条已读和全部已读。`useNotificationBadge` 在布局实例内共享未读数，已读成功后立即更新铃铛，忽略过期的轮询响应。`MainView.vue` 与通知页共用请求和类型。保留 `@/net` 的会话、错误处理与跳转约定，不在本次改写请求风格。
 2. 将 `components/group`、`types/group.ts`、`useGroupDetail.ts` 和小组页面一起归入 `features/group`。任务表单通过课程、资源和题集公开函数加载选项。`HomePage.vue` 负责组合小组概览、游客课程和签到卡，避免其他模块依赖首页。
 3. 路由根保留布局、守卫和 `createAppRouter`，各模块按需导出懒加载路由记录，管理页面仍挂在原管理布局下。保持 `createAppInstance` 每次创建路由，禁止在模块顶层访问浏览器存储或缓存当前用户。验证 SSR 直达、客户端水合与按路由加载样式。
 
@@ -112,9 +115,9 @@ Tauri 保留 `src/net/index.ts` 中的原生调用、代理和本地登录态处
 | 顺序 | 可单独合并的改动 | 完成标准 |
 | --- | --- | --- |
 | PR 1（已验证） | 为通知补充接口样例、序列化和授权测试，记录当前请求、响应和失败行为 | 两个 GET 和两个 POST 均有基线，列表保留 `items`、`unreadCount`、`read`，铃铛读 `count`，他人的通知无法标记已读 |
-| PR 2 | 新增 `NotificationWriter.send/sendBatch`，由现有服务实现。替换账号、讨论的 `save`、管理端的 `saveBatch` 和小组的 `create` | 外部调用方不再构造 `Notification`。欢迎、重置密码、评论、入组和任务通知的对象与链接不变。管理员按全部、角色、指定用户群发的 `sentCount` 一致 |
-| PR 3 | 移动通知 Controller、服务、Mapper、实体和测试。响应改用专用 DTO，加入首条包依赖测试 | 旧包无需转发实现，模块外只引用 `notification.api`。应用能启动，接口样例逐字段一致，结算异常不会留下部分奖励 |
-| PR 4 | Web 移动通知页、类型和请求，更新路由与铃铛调用，复核 Tauri | 路由 `/notifications` 和名称 `notifications` 不变，列表、已读、未读提示、点击跳转及 SSR 构建通过 |
+| PR 2（已迁移） | 新增 `NotificationWriter.send/sendBatch`，由现有服务实现。替换账号、讨论的 `save`、管理端的 `saveBatch` 和小组的 `create` | 外部调用方不再构造 `Notification`。欢迎、重置密码、评论、入组和任务通知的对象与链接不变。管理员按全部、角色、指定用户群发的 `sentCount` 一致 |
+| PR 3（已迁移） | 移动通知 Controller、服务、Mapper、实体和测试。响应改用专用 DTO，加入首条包依赖测试 | 旧包无需转发实现，模块外只引用 `notification.api`。应用能启动，接口样例逐字段一致，结算异常不会留下部分奖励 |
+| PR 4（已迁移） | Web 移动通知页、类型和请求，更新路由与铃铛调用，复核 Tauri | 路由 `/notifications` 和名称 `notifications` 不变，列表、已读、未读提示、点击跳转及 SSR 构建通过 |
 
 ## 6. 后续批次与验收
 
@@ -129,5 +132,5 @@ Tauri 保留 `src/net/index.ts` 中的原生调用、代理和本地登录态处
 
 - 后端建议用 ArchUnit 检查已迁移模块只能经 `api` 被访问、业务依赖无环、公开签名不含持久化类型。旧包可以调用新 API。过渡期确有反向依赖时，记录具体调用类、目标和清理批次，逐批减少。Web 用导入检查限制跨模块深层引用，包含别名、相对路径和动态导入。
 - 在后端目录执行 `.\mvnw.cmd test`。优先复用 `NotificationServiceImplTest`、`GroupTaskItemJudgeTest`、`GroupTaskSettlementServiceTest`、`LeaderboardServiceImplTest` 及授权测试。另用隔离 MySQL 验证唯一键并发、事务回滚和榜单 SQL，记录迁移前后的查询次数。
-- 在 Web 目录执行 `pnpm run build` 和 `pnpm run build:ssr`。在 Tauri 的 `learning-app` 目录执行 `pnpm run build`。构建之外，用组长和成员账号走通发布、学习、结算、排行和通知，再用非成员核对访问限制。桌面端另测原生网络和会话恢复。
+- 在 Web 目录执行 `pnpm run test:modules`、`pnpm run build` 和 `pnpm run test:ssr`。在 Tauri 的 `learning-app` 目录执行 `pnpm run build`。构建之外，用组长和成员账号走通发布、学习、结算、排行和通知，再用非成员核对访问限制。桌面端另测原生网络和会话恢复。
 - 每次合并限定一个可回退步骤，先加接口再切调用，最后删除旧实现。出现响应差异、重复奖励、权限变化或批量查询退化时暂停下一批，按依赖逆序回退对应变更。整个方案不要求数据迁移或双写。

@@ -12,6 +12,7 @@
 
 | 包 | 职责 |
 | --- | --- |
+| `notification` | 站内通知模块。其他业务只引用 `api`，HTTP 接口和响应在 `web`，服务和持久化在 `internal`。 |
 | `controller` | REST 路由、请求/响应编排；不承载跨实体业务流程。 |
 | `service`、`service.impl` | 业务接口与实现；事务边界及业务规则通常在这里。 |
 | `mapper` | MyBatis-Plus 数据访问接口。 |
@@ -39,6 +40,10 @@
 学习记录、资源访问、测试等写入完成后，相关服务发布 `GroupLearningActivityEvent`；任务发布会发布 `GroupTaskPublishedEvent`。[`GroupLearningActivityListener`](../learning-program-backend/src/main/java/com/tick/event/GroupLearningActivityListener.java) 只在原业务事务提交后处理这些事件，因此失败或回滚的写入不会产生积分结算副作用，普通查询也不会触发奖励。
 
 结算由 [`GroupTaskSettlementService`](../learning-program-backend/src/main/java/com/tick/service/impl/GroupTaskSettlementService.java) 在独立事务中完成。[`GroupTaskCompletionService`](../learning-program-backend/src/main/java/com/tick/service/impl/GroupTaskCompletionService.java) 批量加载任务项及学习流水，再按任务项类型分发到 `GroupTaskItemJudge`。所有任务项完成后，结算服务先插入完成台账，再发积分和通知；台账上的唯一键是防止重复奖励的幂等保障。修改此流程时，应保留“提交后执行”和“台账写入成功后才发奖励”的顺序。
+
+## 站内通知
+
+发送方通过 [NotificationWriter](../learning-program-backend/src/main/java/com/tick/notification/api/NotificationWriter.java) 的 `send` 或 `sendBatch` 传入收件人 ID 和 `NotificationMessage`。发送方决定文案、链接和类型，通知模块设置未读状态及创建时间。管理员群发的收件人筛选仍由 `AdminServiceImpl` 负责。写入失败会抛出异常，小组结算中的通知与积分、完成台账共用同一事务。完整验证步骤见[模块化方案](./MODULARIZATION.md)。
 
 ## 邮件与文件存储
 
