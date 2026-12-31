@@ -96,7 +96,7 @@ LearningProgram/
 │   ├── install.ps1              # PowerShell 版安装（Windows 原生）
 │   ├── start.sh                 # bash 版一键启动（后端 + 前端，Ctrl+C 一起停）
 │   ├── start.ps1                # PowerShell 版一键启动（Windows 原生）
-│   └── learning.sql             # 整库 DDL（29 张表），安装脚本自动导入
+│   └── learning.sql             # 整库 DDL（30 张表），安装脚本自动导入
 ├── LICENSE                     # MIT 开源许可证全文
 ├── THIRD_PARTY_NOTICES.md      # 第三方依赖许可声明
 └── README.md
@@ -105,7 +105,7 @@ LearningProgram/
 ## 快速开始
 
 一键安装脚本会检查环境、收集数据库连接信息（未通过环境变量指定时会逐个提示手动输入）、
-生成 `.env` 配置、建库并导入 `scripts/learning.sql`（整库 DDL，29 张表），最后打包后端与构建前端：
+生成 `.env` 配置、建库并导入 `scripts/learning.sql`（整库 DDL，30 张表），最后打包后端与构建前端：
 
 ```bash
 # Git Bash / WSL / Linux / macOS
@@ -146,6 +146,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 - [数据库说明](./docs/DATABASE.md)：表结构、表间关系、积分与级联删除约定和建表脚本。
 - [接口文档](./docs/API.md)：认证、个人资料、课程、测试、讨论、排行榜、通知、资源和管理员接口。
 - [后端维护指南](./docs/BACKEND.md)：后端分层、认证上下文、小组任务结算及扩展和测试约定。
+- [模块化方案](./docs/MODULARIZATION.md) 说明业务边界、数据归属、通知试点与分批验收计划。
 - [部署文档](./docs/DEPLOYMENT.md)：前端构建产物托管与 Nginx 反向代理配置。
 - [后端类图](./docs/CLASS_DIAGRAM.puml)：controller / service / mapper / entity 分层与领域实体关系（[渲染 PNG](./docs/CLASS_DIAGRAM.png)）。
 - [第三方组件许可声明](./THIRD_PARTY_NOTICES.md)：前后端依赖许可证清单、需特别注意的条款与分发核对清单。
