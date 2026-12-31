@@ -12,7 +12,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AvatarCropDialog: typeof import('./src/components/AvatarCropDialog.vue')['default']
-    CheckInCard: typeof import('./src/components/CheckInCard.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAvatar: typeof import('element-plus/es')['ElAvatar']
     ElButton: typeof import('element-plus/es')['ElButton']
@@ -42,20 +41,9 @@ declare module 'vue' {
     ElTableColumn: typeof import('element-plus/es')['ElTableColumn']
     ElTag: typeof import('element-plus/es')['ElTag']
     ElUpload: typeof import('element-plus/es')['ElUpload']
-    GroupActions: typeof import('./src/components/group/GroupActions.vue')['default']
-    GroupCard: typeof import('./src/components/group/GroupCard.vue')['default']
-    GroupDiscoverPanel: typeof import('./src/components/group/GroupDiscoverPanel.vue')['default']
-    GroupMemberPanel: typeof import('./src/components/group/GroupMemberPanel.vue')['default']
-    GroupMessageComposer: typeof import('./src/components/group/GroupMessageComposer.vue')['default']
-    GroupMessageList: typeof import('./src/components/group/GroupMessageList.vue')['default']
-    GroupProgressDialog: typeof import('./src/components/group/GroupProgressDialog.vue')['default']
-    GroupSettingsDialog: typeof import('./src/components/group/GroupSettingsDialog.vue')['default']
-    GroupTaskCard: typeof import('./src/components/group/GroupTaskCard.vue')['default']
-    GroupTaskForm: typeof import('./src/components/group/GroupTaskForm.vue')['default']
     PasswordPolicyHint: typeof import('./src/components/PasswordPolicyHint.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    TestStatistics: typeof import('./src/components/TestStatistics.vue')['default']
     UserAgreementCheckbox: typeof import('./src/components/UserAgreementCheckbox.vue')['default']
   }
   export interface GlobalDirectives {

@@ -1,10 +1,10 @@
 package com.tick.resource.web;
 
-import com.tick.entity.RestBean;
+import com.tick.resource.internal.LearningResourceService;
 import com.tick.resource.web.request.ResourceVisibleVO;
 import com.tick.resource.web.response.ResourceVO;
 import com.tick.resource.web.response.StorageStatusVO;
-import com.tick.resource.internal.LearningResourceService;
+import com.tick.web.RestBean;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -1,7 +1,7 @@
 package com.tick.incentive.web;
 
-import com.tick.entity.RestBean;
 import com.tick.incentive.internal.CheckInService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;

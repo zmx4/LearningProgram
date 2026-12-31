@@ -1,12 +1,12 @@
 package com.tick.identity.web;
 
-import com.tick.entity.RestBean;
 import com.tick.identity.internal.AccountService;
 import com.tick.identity.internal.TwoFactorService;
 import com.tick.identity.internal.persistence.Account;
 import com.tick.identity.web.response.AuthorizeVO;
 import com.tick.identity.web.response.LoginChallengeVO;
 import com.tick.utils.JwtUtils;
+import com.tick.web.RestBean;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;

@@ -1,13 +1,13 @@
 package com.tick.identity.web;
 
 import com.tick.audit.Audited;
-import com.tick.entity.RestBean;
 import com.tick.identity.internal.AccountBatchService;
 import com.tick.identity.internal.AccountService;
 import com.tick.identity.internal.persistence.Account;
 import com.tick.identity.web.request.AdminBatchCreateVO;
 import com.tick.identity.web.response.AdminUserVO;
 import com.tick.identity.web.response.BatchCreateResultVO;
+import com.tick.web.RestBean;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;

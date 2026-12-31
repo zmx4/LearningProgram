@@ -1,176 +1,65 @@
 import { createMemoryHistory, createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { currentRole, unauthorized } from '@/net'
+import { groupRoutes } from '@/features/group'
+import { rankingRoutes } from '@/features/ranking'
+import { assessmentRoutes, adminAssessmentRoutes } from '@/features/assessment'
 import { notificationRoute } from '@/features/notification'
 import { adminCourseRoute, courseRoutes } from '@/features/course'
 import { adminResourceRoute, resourceRoutes } from '@/features/resource'
 import { discussionRoutes } from '@/features/discussion'
+import { welcomeRoutes, profileRoute, settingsRoute, userRoute, adminUsersRoute } from '@/features/identity'
+import { adminNotificationsRoute } from '@/features/admin'
 
-/** 路由表：welcome 为登录注册壳，MainView 承载登录后页面（含侧边栏），AdminView 承载管理员后台。 */
+// 首页开放给游客，其余主布局路由默认需要登录。子路由继承父级的访问限制。
+function mainRoute(path: string, children: RouteRecordRaw[], requiresAuth = true): RouteRecordRaw {
+    return { path, component: () => import('@/views/MainView.vue'), meta: { requiresAuth }, children }
+}
+
 const routes: RouteRecordRaw[] = [
     {
         path: '/',
         name: 'welcome',
-        component: () => import('../views/WelcomeView.vue'),
-        children: [
-            {
-                path: '',
-                name: 'welcome-login',
-                component: () => import('@/views/welcome/LoginPage.vue')
-            },{
-                path: 'register',
-                name: 'welcome-register',
-                component: () => import('@/views/welcome/RegisterPage.vue')
-            },{
-                path: 'forget',
-                name: 'welcome-forget',
-                component: () => import('@/views/welcome/ForgetPage.vue')
-            }
-        ]
-    },{
-        path: '/index',
-        component: () => import('@/views/MainView.vue'),
-        children: [
-            {
-                path: '',
-                name: 'index',
-                component: () => import('@/views/page/HomePage.vue'),
-                meta: { title: '我的小组' }
-            }
-        ]
-    },{
-        path: '/notifications',
-        component: () => import('@/views/MainView.vue'),
-        children: [notificationRoute]
-    },{
-        path: '/tests',
-        component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'tests',
-            component: () => import('@/views/page/TestsPage.vue'),
-            meta: { title: '测试中心' }
-        },{
-            path: 'words',
-            name: 'tests-words',
-            component: () => import('@/views/page/tests/WordTestPage.vue'),
-            meta: { title: '单词测试' }
-        },{
-            path: 'knowledge',
-            name: 'tests-knowledge',
-            component: () => import('@/views/page/tests/KnowledgeTestPage.vue'),
-            meta: { title: '知识测试' }
-        }]
-    },{
-        path: '/courses',
-        component: () => import('@/views/MainView.vue'),
-        children: courseRoutes
-    },{
-        path: '/resources',
-        component: () => import('@/views/MainView.vue'),
-        children: resourceRoutes
-    },{
-        path: '/discussions',
-        component: () => import('@/views/MainView.vue'),
-        children: discussionRoutes
-    },{
-        path: '/groups',
-        component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'groups',
-            component: () => import('@/views/page/GroupsPage.vue'),
-            meta: { title: '学习小组' }
-        },{
-            path: ':id',
-            name: 'group-detail',
-            component: () => import('@/views/page/GroupDetailPage.vue'),
-            meta: { title: '小组聊天', hideTopbar: true }
-        },{
-            path: ':id/members/:memberId',
-            name: 'group-member-detail',
-            component: () => import('@/views/page/GroupMemberDetailPage.vue'),
-            meta: { title: '成员详情' }
-        }]
-    },{
-        path: '/leaderboard',
-        component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'leaderboard',
-            component: () => import('@/views/page/LeaderboardPage.vue'),
-            meta: { title: '排行榜' }
-        }]
-    },{
-        path: '/profile',
-        component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'profile',
-            component: () => import('@/views/page/ProfilePage.vue'),
-            meta: { title: '个人信息' }
-        }]
-    },{
-        path: '/settings',
-        component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'settings',
-            component: () => import('@/views/page/SettingsPage.vue'),
-            meta: { title: '设置' }
-        }]
-    },{
+        component: () => import('@/views/WelcomeView.vue'),
+        children: welcomeRoutes,
+    },
+    mainRoute('/index', [{
+        path: '',
+        name: 'index',
+        component: () => import('@/views/page/HomePage.vue'),
+        meta: { title: '我的小组' },
+    }], false),
+    mainRoute('/notifications', [notificationRoute]),
+    mainRoute('/tests', assessmentRoutes),
+    mainRoute('/courses', courseRoutes),
+    mainRoute('/resources', resourceRoutes),
+    mainRoute('/discussions', discussionRoutes),
+    mainRoute('/groups', groupRoutes),
+    mainRoute('/leaderboard', rankingRoutes),
+    mainRoute('/profile', [profileRoute]),
+    mainRoute('/settings', [settingsRoute]),
+    mainRoute('/user/:id', [userRoute]),
+    {
         path: '/admin',
         name: 'admin',
         component: () => import('@/views/AdminView.vue'),
         redirect: { name: 'admin-users' },
-        meta: { title: '管理员中心', adminOnly: true },
-        children: [{
-            path: 'users',
-            name: 'admin-users',
-            component: () => import('@/views/admin/AdminUsers.vue'),
-            meta: { title: '用户管理' }
-        },{
-            path: 'questions',
-            name: 'admin-questions',
-            component: () => import('@/views/admin/AdminQuestions.vue'),
-            meta: { title: '题目管理' }
-        },{
-            path: 'sets',
-            name: 'admin-sets',
-            component: () => import('@/views/admin/AdminQuestionSets.vue'),
-            meta: { title: '题集管理' }
-        },
-        adminCourseRoute,
-        adminResourceRoute,
-        {
-            path: 'notifications',
-            name: 'admin-notifications',
-            component: () => import('@/views/admin/AdminNotifications.vue'),
-            meta: { title: '通知管理' }
-        }]
-    },{
-        path: '/user/:id',
-        component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'user',
-            component: () => import('@/views/page/UserPage.vue'),
-            meta: { title: '用户信息' }
-        }]
-    }
+        meta: { title: '管理员中心', requiresAuth: true, adminOnly: true },
+        children: [
+            adminUsersRoute,
+            ...adminAssessmentRoutes,
+            adminCourseRoute,
+            adminResourceRoute,
+            adminNotificationsRoute,
+        ],
+    },
 ]
 
 /**
  * 以工厂方式创建路由实例：SSR 时每个请求都要一份独立路由（history 状态不能跨请求共享），
  * 客户端则始终只有一个实例。路由表与守卫逻辑对两者完全一致。
  */
-function createAppRouter() {
-    const router = createRouter({
-        // 服务端没有 window，无法使用基于浏览器 history API 的导航，
-        // 用内存 history 承载本次请求的 URL（客户端水合时仍使用 createWebHistory）
-        history: import.meta.env.SSR ? createMemoryHistory() : createWebHistory(import.meta.env.BASE_URL),
-        routes
-    })
+function createAppRouter(history = import.meta.env.SSR ? createMemoryHistory() : createWebHistory(import.meta.env.BASE_URL)) {
+    const router = createRouter({ history, routes })
 
     /**
      * 全局路由守卫：受保护路径未登录跳登录页；adminOnly 路由非 admin 拒绝；已登录用户访问 welcome 页跳首页。
@@ -184,14 +73,7 @@ function createAppRouter() {
 
         const isUnauthenticated = unauthorized()
 
-        // /index 主界面允许游客浏览（首页有专门的未登录展示），其余页面仍要求登录
-        if ((to.path.startsWith('/notifications')
-            || to.path.startsWith('/courses') || to.path.startsWith('/resources')
-            || to.path.startsWith('/profile')
-            || to.path.startsWith('/settings') || to.path.startsWith('/tests')
-            || to.path.startsWith('/discussions') || to.path.startsWith('/leaderboard')
-            || to.path.startsWith('/groups')
-            || to.path.startsWith('/admin') || to.path.startsWith('/user/')) && isUnauthenticated) {
+        if (isUnauthenticated && to.meta.requiresAuth) {
             return { name: 'welcome-login' }
         }
 

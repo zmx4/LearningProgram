@@ -1,12 +1,12 @@
 package com.tick.course.web;
 
-import com.tick.entity.RestBean;
+import com.tick.course.internal.CourseProgressService;
 import com.tick.course.web.request.CourseStudyRecordVO;
 import com.tick.course.web.response.CourseDetailVO;
 import com.tick.course.web.response.CourseProgressOverviewVO;
 import com.tick.course.web.response.CourseStudyProgressVO;
 import com.tick.course.web.response.CourseStudyResultVO;
-import com.tick.course.internal.CourseProgressService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;

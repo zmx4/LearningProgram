@@ -1,8 +1,8 @@
 package com.tick.group.internal.event;
 
 import com.tick.contracts.LearningActivityRecorded;
-import com.tick.service.impl.GroupTaskSettlementService;
-import com.tick.service.impl.StudyGroupMemberQuery;
+import com.tick.group.internal.StudyGroupMemberQuery;
+import com.tick.group.internal.task.GroupTaskSettlementService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;

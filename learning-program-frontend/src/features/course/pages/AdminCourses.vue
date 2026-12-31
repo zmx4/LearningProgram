@@ -3,7 +3,7 @@ import {computed, onMounted, reactive, ref} from 'vue'
 import {ArrowDown, ArrowUp, Delete, Edit, MagicStick, Notebook, Plus, Reading, View} from '@element-plus/icons-vue'
 import {ElMessage, ElMessageBox, ElNotification} from 'element-plus'
 import {useI18n} from 'vue-i18n'
-import {get} from '@/net'
+import { fetchQuestionSets, type QuestionSet } from '@/features/assessment'
 import {renderMarkdown} from '@/utils/markdown'
 import {
   createCourse,
@@ -14,14 +14,6 @@ import {
   updateCourse,
 } from '../api'
 import type {AdminCourse, CourseChapterDraft, CourseSavePayload} from '../types'
-
-interface QuestionSet {
-  id: number
-  title: string
-  description: string | null
-  questionCount: number
-  createdAt: string
-}
 
 const courses = ref<AdminCourse[]>([])
 const sets = ref<QuestionSet[]>([])
@@ -115,7 +107,7 @@ function loadCourses() {
 
 function loadSets() {
   setsLoading.value = true
-  get<QuestionSet[]>('/api/question-sets', (data) => {
+  fetchQuestionSets((data) => {
     sets.value = data
     setsLoading.value = false
   }, () => {

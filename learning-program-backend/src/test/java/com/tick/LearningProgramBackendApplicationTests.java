@@ -1,6 +1,6 @@
 package com.tick;
 
-import com.tick.controller.StudyGroupController;
+import com.tick.group.web.StudyGroupController;
 import com.tick.identity.internal.AccountService;
 import com.tick.identity.web.AccountAdminController;
 import org.junit.jupiter.api.Test;

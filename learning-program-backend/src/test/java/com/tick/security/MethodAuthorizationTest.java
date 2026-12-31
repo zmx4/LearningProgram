@@ -1,6 +1,5 @@
 package com.tick.security;
 
-import com.tick.entity.RestBean;
 import com.tick.identity.internal.AccountBatchService;
 import com.tick.identity.internal.AccountBatchServiceImpl;
 import com.tick.identity.internal.AccountService;
@@ -8,6 +7,7 @@ import com.tick.identity.internal.persistence.Account;
 import com.tick.identity.web.AccountAdminController;
 import com.tick.identity.web.request.AdminBatchCreateVO;
 import com.tick.identity.web.response.BatchCreateResultVO;
+import com.tick.web.RestBean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;

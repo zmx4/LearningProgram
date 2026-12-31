@@ -1,8 +1,8 @@
 package com.tick.assessment.web;
 
-import com.tick.entity.RestBean;
-import com.tick.assessment.internal.persistence.WordTestRecord;
 import com.tick.assessment.internal.WordTestService;
+import com.tick.assessment.internal.persistence.WordTestRecord;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;

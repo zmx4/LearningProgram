@@ -75,33 +75,32 @@ LearningProgram/
 │   └── INSTALLATION.md          # 安装与运行文档
 ├── learning-program-backend/    # Spring Boot 后端
 │   └── src/main/java/com/tick/
-│       ├── admin/               # 管理端编排（如群发通知）
+│       ├── admin/               # 管理端 AI 草稿和群发通知编排
+│       ├── ai/                  # 模型客户端与配置
 │       ├── assessment/          # 词库、词典、测试、题库与题集模块
 │       ├── config/              # 安全及 Web 配置
 │       ├── contracts/           # 跨模块事件契约
-│       ├── controller/          # 尚未迁移的 REST 接口
 │       ├── course/              # 课程、章节、学习进度与奖励模块
 │       ├── discussion/          # 讨论区文章与评论模块
-│       ├── entity/              # 旧分层实体、DTO、VO
 │       ├── exception/           # 业务语义异常（404 / 409 / 503）
 │       ├── filter/              # CORS、JWT 等过滤器
-│       ├── group/               # 小组内部事件（小组主体仍在旧分层）
+│       ├── group/               # 小组、成员、消息、任务与结算模块
 │       ├── identity/            # 账号、认证与资料模块
 │       ├── incentive/           # 签到与积分模块
-│       ├── mapper/              # 旧分层 MyBatis-Plus Mapper
 │       ├── notification/        # 站内通知模块及公开发送接口
+│       ├── ranking/             # 全站与组内排行模块
 │       ├── resource/            # 学习资源与访问流水模块
 │       ├── security/            # 密码策略、密码生成等安全组件
-│       ├── service/             # 旧分层业务逻辑
-│       └── utils/               # JWT 等工具类
+│       ├── utils/               # JWT 等工具类
+│       └── web/                 # 通用响应与异常处理
 ├── learning-program-frontend/   # Vue 前端
 │   ├── src/components/          # 复用组件
-│   ├── src/features/            # 按业务组织的前端模块（notification、course、resource、discussion）
+│   ├── src/features/            # 按业务组织的前端模块（identity、incentive、notification、course、resource、discussion、group、ranking、assessment、admin）
 │   ├── src/i18n/                # i18n 配置和语言包
 │   ├── src/net/                 # Axios 请求及认证状态处理
 │   ├── src/router/              # 前端路由和路由守卫
 │   ├── src/utils/               # 前端工具函数
-│   └── src/views/               # 页面组件（welcome / page / admin）
+│   └── src/views/               # 认证、主界面与管理布局及首页
 ├── scripts/                     # 一键安装/启动脚本与建表脚本
 │   ├── install.sh               # bash 版安装（Git Bash / WSL / Linux / macOS）
 │   ├── install.ps1              # PowerShell 版安装（Windows 原生）
@@ -159,7 +158,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 - [后端维护指南](./docs/BACKEND.md)：后端分层、认证上下文、小组任务结算及扩展和测试约定。
 - [模块化方案](./docs/MODULARIZATION.md) 说明业务边界、数据归属、已迁移模块与分批验收计划。
 - [部署文档](./docs/DEPLOYMENT.md)：前端构建产物托管与 Nginx 反向代理配置。
-- [后端类图](./docs/CLASS_DIAGRAM.puml)：controller / service / mapper / entity 分层与领域实体关系（[渲染 PNG](./docs/CLASS_DIAGRAM.png)）。
+- [后端类图](./docs/CLASS_DIAGRAM.puml)：业务模块、公开接口和核心类调用关系（[渲染 PNG](./docs/CLASS_DIAGRAM.png)）。
 - [第三方组件许可声明](./THIRD_PARTY_NOTICES.md)：前后端依赖许可证清单、需特别注意的条款与分发核对清单。
 
 ## 开发约定

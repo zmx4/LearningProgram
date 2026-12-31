@@ -28,9 +28,26 @@ test('跨模块的静态导入、重导出和动态导入只使用 features 的�
         ? resolve(src, fileName.slice(2))
         : resolve(dirname(path), fileName)
       const [feature, ...parts] = relative(features, target).split(sep)
+      if (owner === 'group' && feature === 'ranking') {
+        violations.push(file + ' -> ' + fileName + ' (排行只能单向依赖小组)')
+        continue
+      }
       if (feature === '..' || owner === feature || !parts.length) continue
       if (parts.length === 1 && /^index(\.ts)?$/.test(parts[0])) continue
       violations.push(file + ' -> ' + fileName)
+    }
+  }
+  assert.deepEqual(violations, [])
+})
+
+test('业务模块的请求路径集中在各自的 api.ts', () => {
+  const violations = []
+  for (const feature of readdirSync(features)) {
+    const root = join(features, feature)
+    for (const file of readdirSync(root, { recursive: true })) {
+      if (file === 'api.ts' || !file.endsWith('.ts') && !file.endsWith('.vue')) continue
+      const path = join(root, file)
+      if (scripts(path).includes('/api/')) violations.push(relative(src, path))
     }
   }
   assert.deepEqual(violations, [])

@@ -1,9 +1,9 @@
 package com.tick.identity.web;
 
-import com.tick.entity.RestBean;
 import com.tick.identity.internal.AccountService;
 import com.tick.identity.web.request.EmailRegisterVO;
 import com.tick.security.password.PasswordPolicy;
+import com.tick.web.RestBean;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,7 +1,7 @@
 package com.tick.filter;
 
-import com.tick.entity.RestBean;
 import com.tick.utils.Const;
+import com.tick.web.RestBean;
 import jakarta.annotation.Resource;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

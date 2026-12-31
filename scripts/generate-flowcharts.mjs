@@ -6,7 +6,7 @@
  *
  * 运行：node scripts/generate-flowcharts.mjs
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -153,12 +153,12 @@ const PAGES = [
       { from: 'p12', to: 'e1' },
     ],
     evidence: [
-      'AuthorizeController.java:42-90（password-policy / register / ask-code / reset-confirm / reset-password）',
-      'AccountServiceImpl.java:59-144（发送验证码、注册、消费验证码）',
-      'AccountServiceImpl.java:204-236（找回密码先校验后改密）',
-      'EmailCodeService.java:48-103（Redis 频控、生成、校验、消费）',
-      'SecurityConfiguration.java:53-69（/api/auth/** 匿名放行）',
-      'RegisterPage.vue:160-201 / ForgetPage.vue:156-196（前端两步操作）',
+      'identity/web/AuthorizeController.java（password-policy / register / ask-code / reset-confirm / reset-password）',
+      'identity/internal/AccountServiceImpl.java（发送验证码、注册、消费验证码）',
+      'identity/internal/AccountServiceImpl.java（找回密码先校验后改密）',
+      'mail/EmailCodeService.java（Redis 频控、生成、校验、消费）',
+      'config/SecurityConfiguration.java（/api/auth/** 匿名放行）',
+      'features/identity/pages/RegisterPage.vue / features/identity/pages/ForgetPage.vue（前端两步操作）',
     ],
   },
   {
@@ -225,14 +225,14 @@ const PAGES = [
       { from: 'p14', to: 'p15' },
     ],
     evidence: [
-      'SecurityConfiguration.java:53-85（放行规则 / admin 角色 / 无状态会话）',
-      'SecurityConfiguration.java:104-155（2FA 428、JWT 签发、登出黑名单）',
-      'JwtAuthorizeFilter.java:32-49（解析 token 并注入 request.id）',
-      'JwtUtils.java:43-105（黑名单、验签、过期、签发）',
-      'TwoFactorServiceImpl.java:78-96 / TwoFactorLoginController.java:25-42（challenge 与 TOTP 校验）',
-      'net/index.ts:249-315（登录、2FA、登出、401 处理）',
-      'router/index.ts:218-245（路由守卫与游客模式）',
-      'LoginPage.vue:94-128（428 弹窗）',
+      'config/SecurityConfiguration.java（放行规则 / admin 角色 / 无状态会话）',
+      'identity/web/LoginHandler.java（2FA 428、JWT 签发、登出黑名单）',
+      'filter/JwtAuthorizeFilter.java（解析 token 并注入 request.id）',
+      'utils/JwtUtils.java（黑名单、验签、过期、签发）',
+      'identity/internal/TwoFactorServiceImpl.java / identity/web/TwoFactorLoginController.java（challenge 与 TOTP 校验）',
+      'net/index.ts（登录、2FA、登出、401 处理）',
+      'router/index.ts（路由守卫与游客模式）',
+      'features/identity/pages/LoginPage.vue（428 弹窗）',
     ],
   },
   {
@@ -279,12 +279,12 @@ const PAGES = [
       { from: 'p11', to: 'e1' },
     ],
     evidence: [
-      'CourseProgressController.java:30-64（总览 / 详情 / 进度 / 上报）',
-      'CourseProgressServiceImpl.java:86-117（总览聚合）',
-      'CourseProgressServiceImpl.java:149-209（章节上报与状态计算）',
-      'CourseProgressServiceImpl.java:214-233（完成奖励唯一发放）',
-      'CourseStudyPage.vue:78-130（打开章节与上报时长）',
-      'SecurityConfiguration.java:60-63（游客可读课程进度）',
+      'course/web/CourseProgressController.java（总览 / 详情 / 进度 / 上报）',
+      'course/internal/CourseProgressServiceImpl.java（总览聚合）',
+      'course/internal/CourseProgressServiceImpl.java（章节上报与状态计算）',
+      'course/internal/CourseProgressServiceImpl.java（完成奖励唯一发放）',
+      'features/course/pages/CourseStudyPage.vue（打开章节与上报时长）',
+      'config/SecurityConfiguration.java（游客可读课程进度）',
     ],
   },
   {
@@ -338,12 +338,12 @@ const PAGES = [
       { from: 'p16', to: 'e0' },
     ],
     evidence: [
-      'WordTestPage.vue:90-122（取词、选项、计分、提交）',
-      'WordTestController.java:19-37 / WordTestServiceImpl.java:22-33（单词成绩）',
-      'KnowledgeTestPage.vue:144-288（类型 / 题集、判分、detail、提交）',
-      'KnowledgeTestServiceImpl.java:44-78（typeId / setId 校验与落库）',
-      'BaseTestService.java:28-55（计数校验、按正确率计分）',
-      'TestQuestionController.java:33 / QuestionSetController.java:26-35（取题接口）',
+      'features/assessment/pages/WordTestPage.vue（取词、选项、计分、提交）',
+      'assessment/web/WordTestController.java / assessment/internal/WordTestServiceImpl.java（单词成绩）',
+      'features/assessment/pages/KnowledgeTestPage.vue（类型 / 题集、判分、detail、提交）',
+      'assessment/internal/KnowledgeTestServiceImpl.java（typeId / setId 校验与落库）',
+      'assessment/internal/BaseTestService.java（计数校验、按正确率计分）',
+      'assessment/web/TestQuestionController.java / assessment/web/QuestionSetController.java（取题接口）',
     ],
   },
   {
@@ -384,11 +384,11 @@ const PAGES = [
       { from: 'p8', to: 'e2' },
     ],
     evidence: [
-      'HomePage.vue:97-127（加载签到状态、切换月份、提交签到）',
-      'CheckInServiceImpl.java:31-62（状态聚合与连续天数）',
-      'CheckInServiceImpl.java:64-96（幂等签到、积分发放）',
-      'CheckInController.java:29-45（GET / POST /api/check-in）',
-      'AccountPointsService.java（积分累计）',
+      'features/incentive/components/CheckInCard.vue（加载签到状态、切换月份、提交签到）',
+      'incentive/internal/CheckInServiceImpl.java（状态聚合与连续天数）',
+      'incentive/internal/CheckInServiceImpl.java（幂等签到、积分发放）',
+      'incentive/web/CheckInController.java（GET / POST /api/check-in）',
+      'incentive/api/AccountPointsService.java（积分累计）',
     ],
   },
   {
@@ -454,14 +454,14 @@ const PAGES = [
       { from: 'p17', to: 'p18' },
     ],
     evidence: [
-      'GroupOverviewServiceImpl.java（首页小组汇总与今日待办，批量读模型）',
-      'StudyGroupServiceImpl.java（创建、邀请码加入、详情访问、退出与移除成员）',
-      'GroupTaskServiceImpl.java（任务发布、测试项校验、只读进度查询）',
-      'GroupTaskCompletionService.java 与 GroupTaskItemJudge（批量完成判定）',
-      'GroupLearningActivityListener.java（AFTER_COMMIT 学习事件）',
-      'GroupTaskSettlementService.java（完成台账、幂等积分与组长通知）',
-      'LeaderboardServiceImpl.java（组内 tasks 榜）',
-      'scripts/learning.sql:182-219（任务项、手动完成与整任务完成台账）',
+      'group/internal/GroupOverviewServiceImpl.java（首页小组汇总与今日待办，批量读模型）',
+      'group/internal/StudyGroupServiceImpl.java（创建、邀请码加入、详情访问、退出与移除成员）',
+      'group/internal/task/GroupTaskServiceImpl.java（任务发布、测试项校验、只读进度查询）',
+      'group/internal/task/GroupTaskCompletionService.java 与 group/internal/task/GroupTaskItemJudge.java（批量完成判定）',
+      'group/internal/event/GroupLearningActivityListener.java（AFTER_COMMIT 学习事件）',
+      'group/internal/task/GroupTaskSettlementService.java（完成台账、幂等积分与组长通知）',
+      'ranking/internal/LeaderboardServiceImpl.java / group/api/GroupMembershipQuery.java（组内榜单成员校验与任务排名）',
+      'scripts/learning.sql（任务项、手动完成与整任务完成台账）',
     ],
   },
   {
@@ -511,11 +511,11 @@ const PAGES = [
       { from: 'p13', to: 'p11', route: 'up' },
     ],
     evidence: [
-      'DiscussionController.java:27-76（列表、详情、发帖、删除、评论）',
-      'DiscussionServiceImpl.java:95-132（发帖校验、作者 / 管理员删除）',
-      'DiscussionServiceImpl.java:156-198（评论、计数、删除评论）',
-      'DiscussionServiceImpl.java:200-225（评论通知作者）',
-      'NotificationController.java:28-50（通知列表、单条已读、全部已读）',
+      'discussion/web/DiscussionController.java（列表、详情、发帖、删除、评论）',
+      'discussion/internal/DiscussionServiceImpl.java（发帖校验、作者 / 管理员删除）',
+      'discussion/internal/DiscussionServiceImpl.java（评论、计数、删除评论）',
+      'discussion/internal/DiscussionServiceImpl.java（评论通知作者）',
+      'notification/web/NotificationController.java（通知列表、单条已读、全部已读）',
     ],
   },
   {
@@ -578,12 +578,14 @@ const PAGES = [
       { from: 'p17', to: 'e5' },
     ],
     evidence: [
-      'router/index.ts:153-188,236-238（/admin 路由与 adminOnly 守卫）',
-      'SecurityConfiguration.java:68（/api/admin/** hasRole admin）',
-      'AdminController.java:41-102（用户、角色、删除、重置密码、批量创建、通知）',
-      'AdminServiceImpl.java:34-80（批量建号与定向通知）',
-      'AdminCourseController.java:22-58 / AdminTestBankController.java:22-76（课程与题库）',
-      'AdminQuestionSetController.java:19-40 / AdminResourceController.java:26-60（题集与资源）',
+      'router/index.ts（/admin 路由与 adminOnly 守卫）',
+      'config/SecurityConfiguration.java（/api/admin/** hasRole admin）',
+      'identity/web/AccountAdminController.java（用户、角色、删除、重置密码、批量创建）',
+      'identity/internal/AccountBatchServiceImpl.java（批量建号）',
+      'admin/web/AdminNotificationController.java / admin/internal/AdminNotificationService.java（定向通知）',
+      'admin/web/AdminAiController.java / admin/internal/AdminAiServiceImpl.java（题目、章节摘要与通知草稿，确认后由对应管理接口保存或发送）',
+      'course/web/AdminCourseController.java / assessment/web/AdminTestBankController.java（课程与题库）',
+      'assessment/web/AdminQuestionSetController.java / resource/web/AdminResourceController.java（题集与资源）',
     ],
   },
   {
@@ -628,12 +630,12 @@ const PAGES = [
       { from: 'p10', to: 'e0' },
     ],
     evidence: [
-      'EmailCodeService.java:48-73（频控、生成、存 Redis、投递）',
-      'MailDispatcher.java:35-47（队列优先与降级）',
-      'MailDelivery.java:32-66（SMTP / 日志双模式，永不抛异常）',
-      'MailProperties.java:13-46（delivery、queue、code 配置）',
-      'RabbitMailProducer.java:30-35 / RabbitMailConsumer.java:23-31（发布与消费）',
-      'AuthorizeController.java:58-67（ask-code 接口）',
+      'mail/EmailCodeService.java（频控、生成、存 Redis、投递）',
+      'mail/MailDispatcher.java（队列优先与降级）',
+      'mail/MailDelivery.java（SMTP / 日志双模式，永不抛异常）',
+      'mail/MailProperties.java（delivery、queue、code 配置）',
+      'mail/RabbitMailProducer.java / mail/RabbitMailConsumer.java（发布与消费）',
+      'identity/web/AuthorizeController.java（ask-code 接口）',
     ],
   },
 ]
@@ -825,6 +827,13 @@ function main() {
   for (const page of PAGES) {
     if (seen.has(page.id)) throw new Error(`duplicate page id ${page.id}`)
     seen.add(page.id)
+    // 迁移业务包后同步检查图中引用的源码，避免在导出文件中保留失效路径。
+    for (const item of page.evidence) {
+      for (const [file] of item.matchAll(/[\w/-]+\.(?:java|vue|ts)\b/g)) {
+        const source = file.endsWith('.java') ? 'learning-program-backend/src/main/java/com/tick' : 'learning-program-frontend/src'
+        if (!existsSync(join(root, source, file))) throw new Error(`${page.id}: 找不到 ${file}`)
+      }
+    }
     const { xml, pageWidth, pageHeight } = buildPage(page)
     diagrams.push(xml)
     const mmd = buildMermaid(page)

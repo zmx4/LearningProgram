@@ -1,9 +1,9 @@
 package com.tick.course.web;
 
-import com.tick.entity.RestBean;
+import com.tick.course.internal.CourseService;
 import com.tick.course.web.request.CourseSaveVO;
 import com.tick.course.web.response.AdminCourseVO;
-import com.tick.course.internal.CourseService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

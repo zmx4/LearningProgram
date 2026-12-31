@@ -17,7 +17,8 @@ class ModuleArchitectureTest {
             .importPackages("com.tick");
 
     @ParameterizedTest
-    @ValueSource(strings = {"notification", "identity", "incentive", "assessment", "course", "resource", "discussion"})
+    @ValueSource(strings = {"notification", "identity", "incentive", "assessment", "course", "resource", "discussion",
+            "group", "ranking", "admin"})
     void otherModulesCanOnlyUseThePublicApi(String module) {
         String root = "com.tick." + module;
         classes().that().resideInAPackage(root + "..")
@@ -32,26 +33,39 @@ class ModuleArchitectureTest {
     }
 
     @Test
+    void legacyLayersStayEmpty() {
+        classes().should().resideOutsideOfPackages("com.tick.controller..", "com.tick.service..",
+                "com.tick.mapper..", "com.tick.entity..")
+                .check(APPLICATION);
+    }
+
+    @Test
     void businessDependenciesFollowTheModulePlan() {
         classes().that().resideInAPackage("com.tick.notification..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage("com.tick.notification..",
-                        "com.tick.entity", "java..", "lombok", "org.springframework..",
+                        "com.tick.web", "java..", "lombok", "org.springframework..",
                         "com.baomidou..", "org.apache.ibatis..")
                 .check(APPLICATION);
-        checkDependencies("identity", "com.tick.identity..", "com.tick.entity", "com.tick.audit..",
+        checkDependencies("identity", "com.tick.identity..", "com.tick.web", "com.tick.audit..",
                 "com.tick.exception..", "com.tick.security.password..", "com.tick.mail..", "com.tick.storage..",
                 "com.tick.ratelimit..", "com.tick.utils..", "com.tick.notification.api..");
-        checkDependencies("incentive", "com.tick.incentive..", "com.tick.entity", "com.tick.contracts..",
+        checkDependencies("incentive", "com.tick.incentive..", "com.tick.web", "com.tick.contracts..",
                 "com.tick.monitor..");
-        checkDependencies("assessment", "com.tick.assessment..", "com.tick.entity", "com.tick.contracts..");
-        checkDependencies("course", "com.tick.course..", "com.tick.entity", "com.tick.contracts..",
+        checkDependencies("assessment", "com.tick.assessment..", "com.tick.web", "com.tick.contracts..");
+        checkDependencies("course", "com.tick.course..", "com.tick.web", "com.tick.contracts..",
                 "com.tick.assessment.api..", "com.tick.incentive.api..", "com.tick.monitor..");
-        checkDependencies("resource", "com.tick.resource..", "com.tick.entity", "com.tick.contracts..",
+        checkDependencies("resource", "com.tick.resource..", "com.tick.web", "com.tick.contracts..",
                 "com.tick.identity.api..", "com.tick.storage..");
-        checkDependencies("discussion", "com.tick.discussion..", "com.tick.entity", "com.tick.exception..",
+        checkDependencies("discussion", "com.tick.discussion..", "com.tick.web", "com.tick.exception..",
                 "com.tick.identity.api..", "com.tick.notification.api..");
-        checkDependencies("admin", "com.tick.admin..", "com.tick.entity", "com.tick.identity.api..",
-                "com.tick.notification.api..");
+        checkDependencies("group", "com.tick.group..", "com.tick.web", "com.tick.contracts..",
+                "com.tick.audit..", "com.tick.monitor..", "com.tick.exception..",
+                "com.tick.identity.api..", "com.tick.assessment.api..", "com.tick.course.api..",
+                "com.tick.resource.api..", "com.tick.incentive.api..", "com.tick.notification.api..");
+        checkDependencies("ranking", "com.tick.ranking..", "com.tick.web", "com.tick.group.api..");
+        checkDependencies("admin", "com.tick.admin..", "com.tick.web", "com.tick.identity.api..",
+                "com.tick.notification.api..", "com.tick.assessment.api..", "com.tick.ai..",
+                "com.tick.audit..", "com.tick.ratelimit..", "com.tick.exception..");
     }
 
     private static void checkDependencies(String module, String... allowed) {
@@ -62,14 +76,9 @@ class ModuleArchitectureTest {
     }
 
     @Test
-    void sharedEventsStayIndependentAndGroupEventsStayPrivate() {
+    void sharedEventsStayIndependent() {
         classes().that().resideInAPackage("com.tick.contracts..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage("java..", "com.tick.contracts..")
-                .check(APPLICATION);
-        classes().that().resideInAPackage("com.tick.group.internal.event..")
-                .should().onlyHaveDependentClassesThat(resideInAnyPackage("com.tick.group..")
-                        .or(com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo(
-                                com.tick.service.impl.GroupTaskServiceImpl.class)))
                 .check(APPLICATION);
     }
 }

@@ -61,9 +61,9 @@ flowchart TD
   p12 --> e1
 
   %% 证据：
-  %% - AuthorizeController.java:42-90（password-policy / register / ask-code / reset-confirm / reset-password）
-  %% - AccountServiceImpl.java:59-144（发送验证码、注册、消费验证码）
-  %% - AccountServiceImpl.java:204-236（找回密码先校验后改密）
-  %% - EmailCodeService.java:48-103（Redis 频控、生成、校验、消费）
-  %% - SecurityConfiguration.java:53-69（/api/auth/** 匿名放行）
-  %% - RegisterPage.vue:160-201 / ForgetPage.vue:156-196（前端两步操作）
+  %% - identity/web/AuthorizeController.java（password-policy / register / ask-code / reset-confirm / reset-password）
+  %% - identity/internal/AccountServiceImpl.java（发送验证码、注册、消费验证码）
+  %% - identity/internal/AccountServiceImpl.java（找回密码先校验后改密）
+  %% - mail/EmailCodeService.java（Redis 频控、生成、校验、消费）
+  %% - config/SecurityConfiguration.java（/api/auth/** 匿名放行）
+  %% - features/identity/pages/RegisterPage.vue / features/identity/pages/ForgetPage.vue（前端两步操作）

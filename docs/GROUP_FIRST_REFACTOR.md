@@ -77,19 +77,21 @@ public interface GroupTaskItemJudge {
 ### 3.2 前端拆分
 
 ```text
-GroupDetailPage.vue              页面容器
-components/group/
-  GroupMessageList.vue
-  GroupMessageComposer.vue
-  GroupTaskCard.vue
-  GroupTaskForm.vue
-  GroupMemberPanel.vue
-  GroupProgressDialog.vue
-composables/useGroupDetail.ts    请求、轮询、可见性处理
-types/group.ts                   小组相关类型
+features/group/
+  pages/GroupDetailPage.vue      页面容器
+  components/
+    GroupMessageList.vue
+    GroupMessageComposer.vue
+    GroupTaskCard.vue
+    GroupTaskForm.vue
+    GroupMemberPanel.vue
+    GroupProgressDialog.vue
+  composables/useGroupDetail.ts  详情状态、轮询、可见性处理
+  api.ts                         小组网络请求
+  types.ts                       小组相关类型
 ```
 
-组件通过 props 和 emits 通信，不引入 Pinia；请求与轮询集中在 composable 中。
+组件通过 props 和 emits 通信，不引入 Pinia；请求集中在 api.ts，详情轮询由 useGroupDetail 负责。
 `GroupTaskCard` 只负责展示和发出操作事件，不自行请求数据。
 
 ### 3.3 先补测试

@@ -17,7 +17,9 @@ import {
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {useMediaQuery} from '@vueuse/core'
-import {currentRole, currentUserId, currentUsername, get, logout, publicGet, unauthorized} from '@/net'
+import { fetchProfile } from '@/features/identity'
+import { fetchDailyWord, type Word as DailyWord } from '@/features/assessment'
+import {currentRole, currentUserId, currentUsername, logout, unauthorized} from '@/net'
 import {useI18n} from 'vue-i18n'
 import {useNotificationBadge} from '@/features/notification'
 import {
@@ -27,12 +29,6 @@ import {
   type DailyWordSource,
 } from '@/utils/dailyWord'
 import {avatarUrl, profileUpdatedEvent, type ProfileData} from '@/utils/profile'
-
-interface DailyWord {
-  id: number
-  word: string
-  translation: string | null
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -172,8 +168,8 @@ function loadDailyWord() {
   }
 
   dailyWordLoading.value = true
-  publicGet<DailyWord[]>(
-      `/api/dictionary/${dailyWordSettings.value.source}?count=1`,
+  fetchDailyWord(
+      dailyWordSettings.value.source,
       (words) => {
         dailyWordLoading.value = false
         const word = words[0]
@@ -202,7 +198,7 @@ function applyAvatar(profile: ProfileData) {
 
 function loadAvatar() {
   if (!isLoggedIn) return
-  get<ProfileData>('/api/profile', applyAvatar, () => {})
+  fetchProfile(applyAvatar, () => {})
 }
 
 function onProfileUpdated(event: Event) {

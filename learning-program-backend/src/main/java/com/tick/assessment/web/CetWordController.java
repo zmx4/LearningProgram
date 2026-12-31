@@ -1,9 +1,9 @@
 package com.tick.assessment.web;
 
-import com.tick.entity.RestBean;
+import com.tick.assessment.internal.CetWordService;
 import com.tick.assessment.internal.persistence.Cet4Word;
 import com.tick.assessment.internal.persistence.Cet6Word;
-import com.tick.assessment.internal.CetWordService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;

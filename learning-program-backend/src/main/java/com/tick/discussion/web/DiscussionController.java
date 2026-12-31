@@ -1,12 +1,12 @@
 package com.tick.discussion.web;
 
-import com.tick.entity.RestBean;
+import com.tick.discussion.internal.DiscussionService;
 import com.tick.discussion.web.request.DiscussionCommentCreateVO;
 import com.tick.discussion.web.request.DiscussionPostCreateVO;
 import com.tick.discussion.web.response.DiscussionCommentVO;
 import com.tick.discussion.web.response.DiscussionPostPageVO;
 import com.tick.discussion.web.response.DiscussionPostVO;
-import com.tick.discussion.internal.DiscussionService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

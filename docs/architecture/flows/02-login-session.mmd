@@ -53,11 +53,11 @@ flowchart TD
   p14 --> p15
 
   %% 证据：
-  %% - SecurityConfiguration.java:53-85（放行规则 / admin 角色 / 无状态会话）
-  %% - SecurityConfiguration.java:104-155（2FA 428、JWT 签发、登出黑名单）
-  %% - JwtAuthorizeFilter.java:32-49（解析 token 并注入 request.id）
-  %% - JwtUtils.java:43-105（黑名单、验签、过期、签发）
-  %% - TwoFactorServiceImpl.java:78-96 / TwoFactorLoginController.java:25-42（challenge 与 TOTP 校验）
-  %% - net/index.ts:249-315（登录、2FA、登出、401 处理）
-  %% - router/index.ts:218-245（路由守卫与游客模式）
-  %% - LoginPage.vue:94-128（428 弹窗）
+  %% - config/SecurityConfiguration.java（放行规则 / admin 角色 / 无状态会话）
+  %% - identity/web/LoginHandler.java（2FA 428、JWT 签发、登出黑名单）
+  %% - filter/JwtAuthorizeFilter.java（解析 token 并注入 request.id）
+  %% - utils/JwtUtils.java（黑名单、验签、过期、签发）
+  %% - identity/internal/TwoFactorServiceImpl.java / identity/web/TwoFactorLoginController.java（challenge 与 TOTP 校验）
+  %% - net/index.ts（登录、2FA、登出、401 处理）
+  %% - router/index.ts（路由守卫与游客模式）
+  %% - features/identity/pages/LoginPage.vue（428 弹窗）

@@ -1,9 +1,9 @@
 package com.tick.assessment.web;
 
-import com.tick.entity.RestBean;
+import com.tick.assessment.internal.KnowledgeTestService;
 import com.tick.assessment.web.request.KnowledgeTestResultVO;
 import com.tick.assessment.web.response.KnowledgeTestRecordVO;
-import com.tick.assessment.internal.KnowledgeTestService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;

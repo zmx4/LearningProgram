@@ -1,7 +1,7 @@
 package com.tick.admin.web;
 
 import com.tick.admin.internal.AdminNotificationService;
-import com.tick.entity.RestBean;
+import com.tick.web.RestBean;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;

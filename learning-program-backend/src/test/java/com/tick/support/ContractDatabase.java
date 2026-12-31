@@ -18,6 +18,7 @@ public class ContractDatabase {
                 .addScript("classpath:assessment/schema.sql")
                 .addScript("classpath:course/schema.sql")
                 .addScript("classpath:resource/schema.sql")
+                .addScript("classpath:group/schema.sql")
                 .addScript("classpath:discussion/schema.sql").build();
     }
 }

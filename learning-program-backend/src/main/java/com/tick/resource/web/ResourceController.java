@@ -1,11 +1,11 @@
 package com.tick.resource.web;
 
-import com.tick.entity.RestBean;
+import com.tick.resource.internal.LearningResourceService;
 import com.tick.resource.internal.persistence.LearningResource;
 import com.tick.resource.web.response.ResourceVO;
-import com.tick.resource.internal.LearningResourceService;
-import com.tick.storage.StoredFile;
 import com.tick.storage.StorageType;
+import com.tick.storage.StoredFile;
+import com.tick.web.RestBean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamResource;

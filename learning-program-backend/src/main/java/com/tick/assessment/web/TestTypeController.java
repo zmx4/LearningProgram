@@ -1,8 +1,8 @@
 package com.tick.assessment.web;
 
-import com.tick.entity.RestBean;
-import com.tick.assessment.internal.persistence.TestType;
 import com.tick.assessment.internal.TestTypeService;
+import com.tick.assessment.internal.persistence.TestType;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;

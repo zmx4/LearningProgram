@@ -1,11 +1,11 @@
 package com.tick.identity.web;
 
-import com.tick.entity.RestBean;
 import com.tick.identity.internal.AccountService;
 import com.tick.identity.internal.TwoFactorService;
 import com.tick.identity.internal.persistence.Account;
 import com.tick.identity.web.request.TotpCodeVO;
 import com.tick.identity.web.request.TotpSetupVO;
+import com.tick.web.RestBean;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.DeleteMapping;

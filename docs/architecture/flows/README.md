@@ -12,10 +12,12 @@
 | `learning-program-flows.drawio` | 派生可编辑交付件 | 多页 Draw.io 文件，页面与下方索引一一对应 |
 | `flows.manifest.json` | 生成清单 | 页面、节点数、边数、画布尺寸，便于校验再生结果 |
 | `evidence.md` | 证据说明 | 每个页面的代码引用、置信度与已知限制 |
-| `../../scripts/generate-flowcharts.mjs` | 生成脚本 | 流程模型与布局的唯一来源，同时生成 `.mmd` 和 `.drawio` |
+| `../../../scripts/generate-flowcharts.mjs` | 生成脚本 | 流程模型与布局的唯一来源，同时生成 `.mmd` 和 `.drawio` |
 
 > Draw.io 文件是由 Mermaid/脚本模型派生的可编辑交付件，不是架构事实源。
 > 手工在 Draw.io 中修改流程后，应同步修改生成脚本并重新生成，避免两套事实漂移。
+
+脚本导出时校验 Java、Vue 和 TypeScript 源码路径。Java 路径以 [com/tick](../../../learning-program-backend/src/main/java/com/tick/) 为根，前端路径以 [src](../../../learning-program-frontend/src/) 为根。
 
 ## 页面索引
 
@@ -66,7 +68,7 @@ xmllint --noout docs/architecture/flows/learning-program-flows.drawio
 
 - 页面与节点 ID 唯一，边端点必须存在；
 - 节点包围盒不得重叠；
-- 每个页面必须提供证据列表。
+- 每个页面必须提供证据列表，Java、Vue、TypeScript 引用必须指向实际源码。
 
 `flows.manifest.json` 可用于比对再生前后的页面规模。
 

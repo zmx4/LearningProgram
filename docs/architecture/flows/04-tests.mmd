@@ -46,9 +46,9 @@ flowchart TD
   p16 --> e0
 
   %% 证据：
-  %% - WordTestPage.vue:90-122（取词、选项、计分、提交）
-  %% - WordTestController.java:19-37 / WordTestServiceImpl.java:22-33（单词成绩）
-  %% - KnowledgeTestPage.vue:144-288（类型 / 题集、判分、detail、提交）
-  %% - KnowledgeTestServiceImpl.java:44-78（typeId / setId 校验与落库）
-  %% - BaseTestService.java:28-55（计数校验、按正确率计分）
-  %% - TestQuestionController.java:33 / QuestionSetController.java:26-35（取题接口）
+  %% - features/assessment/pages/WordTestPage.vue（取词、选项、计分、提交）
+  %% - assessment/web/WordTestController.java / assessment/internal/WordTestServiceImpl.java（单词成绩）
+  %% - features/assessment/pages/KnowledgeTestPage.vue（类型 / 题集、判分、detail、提交）
+  %% - assessment/internal/KnowledgeTestServiceImpl.java（typeId / setId 校验与落库）
+  %% - assessment/internal/BaseTestService.java（计数校验、按正确率计分）
+  %% - assessment/web/TestQuestionController.java / assessment/web/QuestionSetController.java（取题接口）

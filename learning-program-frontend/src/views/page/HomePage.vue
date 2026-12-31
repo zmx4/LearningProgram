@@ -3,29 +3,10 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Trophy, User, UserFilled } from '@element-plus/icons-vue'
-import CheckInCard from '@/components/CheckInCard.vue'
-import GroupActions from '@/components/group/GroupActions.vue'
-import { get, unauthorized } from '@/net'
+import { CheckInCard } from '@/features/incentive'
+import { GroupActions, fetchGroupOverview, type GroupOverview, type GroupSummary, type TodoItem } from '@/features/group'
+import { unauthorized } from '@/net'
 import { fetchPublicCourseOverview, type CourseProgress } from '@/features/course'
-import type { GroupSummary } from '@/types/group'
-
-interface TodoItem {
-  key: string
-  groupId: number
-  groupName: string
-  taskId: number
-  taskTitle: string
-  itemTitle: string
-  dueAt: string | null
-}
-
-interface GroupOverview {
-  groups: GroupSummary[]
-  todos: TodoItem[]
-  totalOngoing: number
-  totalOverdue: number
-  totalCompleted: number
-}
 
 type TodoTone = 'overdue' | 'today' | 'upcoming' | 'nodue'
 
@@ -91,7 +72,7 @@ function applyOverview(data: GroupOverview) {
 function loadGroups() {
   loadingGroups.value = true
   loadFailed.value = false
-  get<GroupOverview>('/api/groups/overview', data => {
+  fetchGroupOverview(data => {
     if (disposed) return
     applyOverview(data)
     loadingGroups.value = false

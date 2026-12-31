@@ -1,6 +1,6 @@
 package com.tick.audit;
 
-import com.tick.entity.RestBean;
+import com.tick.web.RestBean;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;

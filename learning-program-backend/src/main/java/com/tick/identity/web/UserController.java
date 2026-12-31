@@ -1,11 +1,11 @@
 package com.tick.identity.web;
 
-import com.tick.entity.RestBean;
 import com.tick.identity.internal.AccountService;
 import com.tick.identity.internal.AvatarService;
 import com.tick.identity.internal.persistence.Account;
 import com.tick.identity.web.response.UserProfileVO;
 import com.tick.storage.StoredFile;
+import com.tick.web.RestBean;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;

@@ -55,9 +55,11 @@ flowchart TD
   p17 --> e5
 
   %% 证据：
-  %% - router/index.ts:153-188,236-238（/admin 路由与 adminOnly 守卫）
-  %% - SecurityConfiguration.java:68（/api/admin/** hasRole admin）
-  %% - AdminController.java:41-102（用户、角色、删除、重置密码、批量创建、通知）
-  %% - AdminServiceImpl.java:34-80（批量建号与定向通知）
-  %% - AdminCourseController.java:22-58 / AdminTestBankController.java:22-76（课程与题库）
-  %% - AdminQuestionSetController.java:19-40 / AdminResourceController.java:26-60（题集与资源）
+  %% - router/index.ts（/admin 路由与 adminOnly 守卫）
+  %% - config/SecurityConfiguration.java（/api/admin/** hasRole admin）
+  %% - identity/web/AccountAdminController.java（用户、角色、删除、重置密码、批量创建）
+  %% - identity/internal/AccountBatchServiceImpl.java（批量建号）
+  %% - admin/web/AdminNotificationController.java / admin/internal/AdminNotificationService.java（定向通知）
+  %% - admin/web/AdminAiController.java / admin/internal/AdminAiServiceImpl.java（题目、章节摘要与通知草稿，确认后由对应管理接口保存或发送）
+  %% - course/web/AdminCourseController.java / assessment/web/AdminTestBankController.java（课程与题库）
+  %% - assessment/web/AdminQuestionSetController.java / resource/web/AdminResourceController.java（题集与资源）

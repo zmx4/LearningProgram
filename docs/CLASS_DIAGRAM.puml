@@ -1,592 +1,129 @@
 @startuml
-title LearningProgram 后端类图（Spring Boot + MyBatis-Plus 分层架构）
-
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam classFontSize 13
+skinparam packageFontSize 14
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam ArrowColor #465772
+skinparam classBorderColor #57758C
+skinparam classBackgroundColor #FFFFFF
+skinparam packageBorderColor #A0B6C6
+skinparam nodesep 32
+skinparam ranksep 46
 hide empty members
+hide circle
+title LearningProgram   /   业务模块与核心类的调用关系
 
-' ============================ controller 层 ============================
-package "controller · REST 接口层" #E8F0FE {
-
-  class AuthorizeController
-  class UserController
-  class ProfileController
-  class NotificationController
-  class AccountPointsController
-  class CheckInController
-  class DictionaryController
-  class CetWordController
-  class CourseProgressController
-  class QuestionSetController
-  class TestTypeController
-  class TestQuestionController
-  class KnowledgeTestController
-  class WordTestController
-  class ResourceController
+package "ranking   排行" #EAF1FC {
+  class LeaderboardController
+  class LeaderboardServiceImpl
+  interface LeaderboardMapper
+  LeaderboardController --> LeaderboardServiceImpl
+  LeaderboardServiceImpl --> LeaderboardMapper
+}
+package "group   小组与任务" #E7F5F0 {
+  interface GroupMembershipQuery {
+    +isMember()
+  }
+  class StudyGroupMemberQuery
   class StudyGroupController
-
-  package "管理员接口（/api/admin，admin 角色）" #F5F5F5 {
-    class AdminController
-    class AdminCourseController
-    class AdminQuestionSetController
-    class AdminTestBankController
-    class AdminResourceController
-  }
-}
-
-' ============================ service 接口层 ============================
-package "service · 业务接口层" #E6F4EA {
-
-  interface AccountService {
-    +findAccountByUsernameOrEmail(text): Account
-    +registerEmailAccount(vo): String
-    +createAccount(username, email, password): String
-    +changePassword(accountId, vo): String
-    +resetPassword(accountId): String
-    +updateProfile(accountId, vo): Account
-    +resetConfirm(vo): String
-    +restEmailAccountPassword(vo): String
-  }
-  interface AccountPointsService {
-    +getTotalPoints(accountId): int
-    +addPoints(accountId, points): void
-  }
-  interface CheckInService {
-    +getStatus(accountId, year, month): Map
-    +checkIn(accountId): CheckInRecord
-  }
-  interface NotificationService {
-    +findByAccountId(accountId): List
-    +markRead(accountId, id): boolean
-    +markAllRead(accountId): boolean
-  }
-  interface CourseProgressService {
-    +getOverview(accountId): CourseProgressOverviewVO
-    +getCourseDetail(courseId): CourseDetailVO
-    +getCourseProgress(accountId, courseId): CourseStudyProgressVO
-    +recordStudy(accountId, courseId, vo): CourseStudyResultVO
-  }
-  interface CourseService {
-    +listCourses(): List
-    +getCourse(id): AdminCourseVO
-    +createCourse(vo): AdminCourseVO
-    +updateCourse(id, vo): AdminCourseVO
-    +deleteCourse(id): void
-  }
-  interface QuestionSetService {
-    +listSets(): List
-    +getSetDetail(id): QuestionSetDetailVO
-    +createSet(vo): QuestionSetVO
-    +updateSet(id, vo): QuestionSetVO
-    +deleteSet(id): void
-  }
-  interface TestTypeService {
-    +listTypes(): List
-    +getType(id): TestType
-    +createType(vo): TestType
-    +updateType(id, vo): TestType
-    +deleteType(id): void
-  }
-  interface TestQuestionService {
-    +getQuestions(typeId, kind, count): List
-    +listByIds(ids): List
-    +createQuestion(typeId, vo): TestQuestionVO
-    +updateQuestion(id, vo): TestQuestionVO
-    +deleteQuestion(id): void
-  }
-  interface KnowledgeTestService {
-    +saveResult(accountId, vo): KnowledgeTestRecordVO
-    +getSummary(accountId): Map
-    +getHistory(accountId): List
-  }
-  interface WordTestService {
-    +saveResult(accountId, record): WordTestRecord
-    +getSummary(accountId): Map
-    +getHistory(accountId): List
-  }
-  interface StudyGroupService {
-    +listMyGroups(accountId): List
-    +createGroup(accountId, vo): StudyGroupVO
-    +joinByCode(accountId, vo): StudyGroupVO
-    +getDetail(accountId, groupId): StudyGroupDetailVO
-    +listMessages(accountId, groupId): List
-    +postMessage(accountId, groupId, vo): GroupMessageVO
-    +postTask(accountId, groupId, vo): GroupMessageVO
-    +leaveGroup(accountId, groupId): boolean
-    +removeMember(accountId, groupId, memberAccountId): void
-  }
-  interface LearningResourceService {
-    +listVisible(): List
-    +listAll(): List
-    +upload(file, title, description, visible, accountId): ResourceVO
-    +setVisible(id, visible): void
-    +delete(id): void
-    +getResource(id): LearningResource
-    +resolveStoredPath(storedName): Path
-  }
-  interface DictionaryService
-  interface CetWordService {
-    +findRandomCet4(count): List
-    +findRandomCet6(count): List
-  }
-}
-
-' ============================ service 实现层 ============================
-package "service.impl · 业务实现层" #FFF9E6 {
-
-  class AccountServiceImpl
-  class AccountPointsServiceImpl
-  class CheckInServiceImpl
-  class NotificationServiceImpl
-  class CourseProgressServiceImpl
-  class CourseServiceImpl
-  class QuestionSetServiceImpl
-  class TestTypeServiceImpl
-  class TestQuestionServiceImpl
-  class KnowledgeTestServiceImpl
-  class WordTestServiceImpl
-  abstract class BaseTestService
-  class LearningResourceServiceImpl
-  class DictionaryServiceImpl
   class StudyGroupServiceImpl
-  class CetWordServiceImpl
+  class GroupTaskServiceImpl
+  class GroupTaskCompletionService
+  class GroupLearningActivityListener
+  class GroupTaskSettlementService
+  interface GroupTaskItemJudge
+  StudyGroupMemberQuery ..|> GroupMembershipQuery
+  StudyGroupController --> StudyGroupServiceImpl
+  StudyGroupController --> GroupTaskServiceImpl
+  GroupTaskServiceImpl --> GroupTaskCompletionService
+  GroupLearningActivityListener --> GroupTaskSettlementService : 提交后
+  GroupTaskSettlementService --> GroupTaskCompletionService
+  GroupTaskCompletionService --> GroupTaskItemJudge
 }
-
-' ============================ mapper 层 ============================
-package "mapper · 数据访问层（MyBatis-Plus）" #FDECEC {
-
-  interface AccountMapper
-  interface AccountPointsMapper
-  interface CheckInRecordMapper
-  interface NotificationMapper
-  interface CourseMapper
-  interface CourseChapterMapper
-  interface CourseQuestionSetMapper
-  interface CourseProgressMapper
-  interface CourseStudyLogMapper
-  interface CourseRewardMapper
-  interface QuestionSetMapper
-  interface QuestionSetItemMapper
-  interface TestTypeMapper
-  interface TestQuestionMapper
-  interface TestRecordMapper
-  interface StudyGroupMapper
-  interface StudyGroupMemberMapper
-  interface StudyGroupMessageMapper
-  interface LearningResourceMapper
-  interface DictionaryMapper
-  interface Cet4WordMapper
-  interface Cet6WordMapper
+LeaderboardServiceImpl --> GroupMembershipQuery
+package "course   课程" #FDF4DF {
+  interface CourseProgressQuery
+  interface CourseCatalog
+  class CourseProgressServiceImpl
 }
-
-' ============================ 领域实体层 ============================
-package "entity.dto · 领域实体" #F3E8FD {
-
-  class Account {
-    -id: Integer
-    -username: String
-    -password: String
-    -email: String
-    -phone: String
-    -bio: String
-    -role: String
-    -points: Integer
-    -registerDate: Date
-  }
-
-  class AccountPoints {
-    -id: Integer
-    -accountId: Integer
-    -totalPoints: Integer
-  }
-
-  class CheckInRecord {
-    -id: Integer
-    -accountId: Integer
-    -checkinDate: LocalDate
-    -points: Integer
-    -streak: Integer
-  }
-
-  class Notification {
-    -id: Integer
-    -accountId: Integer
-    -title: String
-    -content: String
-    -type: String
-    -isRead: boolean
-    -createdAt: LocalDateTime
-  }
-
-  class Course {
-    -id: Integer
-    -title: String
-    -description: String
-    -icon: String
-    -sortOrder: Integer
-    -rewardPoints: Integer
-    -createdAt: LocalDateTime
-  }
-
-  class CourseChapter {
-    -id: Integer
-    -courseId: Integer
-    -title: String
-    -content: String
-    -sortOrder: Integer
-  }
-
-  class CourseQuestionSet {
-    -id: Integer
-    -courseId: Integer
-    -setId: Integer
-    -sortOrder: Integer
-  }
-
-  class CourseProgress {
-    -id: Integer
-    -accountId: Integer
-    -courseId: Integer
-    -chapterId: Integer
-    -durationSeconds: Integer
-    -studiedCount: Integer
-  }
-
-  class CourseStudyLog {
-    -id: Integer
-    -accountId: Integer
-    -courseId: Integer
-    -chapterId: Integer
-    -durationSeconds: Integer
-    -createdAt: LocalDateTime
-  }
-
-  class CourseReward {
-    -id: Integer
-    -accountId: Integer
-    -courseId: Integer
-    -points: Integer
-    -createdAt: LocalDateTime
-  }
-
-  class TestType {
-    -id: Integer
-    -code: String
-    -name: String
-    -description: String
-  }
-
-  class TestQuestion {
-    -id: Integer
-    -typeId: Integer
-    -kind: String
-    -content: String «JSON»
-    -createdAt: LocalDateTime
-  }
-
-  class QuestionSet {
-    -id: Integer
-    -title: String
-    -description: String
-  }
-
-  class QuestionSetItem {
-    -id: Integer
-    -setId: Integer
-    -questionId: Integer
-  }
-
-  class BaseTestRecord {
-    -id: Integer
-    -accountId: Integer
-    -totalCount: Integer
-    -correctCount: Integer
-    -wrongCount: Integer
-    -score: Integer
-    -durationSeconds: Integer
-  }
-
-  class TestRecord {
-    -category: String
-    -source: String
-    -typeId: Integer
-    -setId: Integer
-    -typeName: String
-    -detail: String «JSON»
-  }
-
-  enum TestCategory {
-    WORD
-    KNOWLEDGE
-  }
-
-  class KnowledgeTestAnswer {
-    -questionId: Integer
-    -kind: String
-    -userAnswer: List
-    -correct: boolean
-  }
-
-  class WordTestRecord {
-    -source: String
-  }
-
-  class StudyGroup {
-    -id: Integer
-    -name: String
-    -ownerId: Integer
-    -inviteCode: String
-    -createdAt: LocalDateTime
-  }
-
-  class StudyGroupMember {
-    -id: Integer
-    -groupId: Integer
-    -accountId: Integer
-    -role: String
-    -joinedAt: LocalDateTime
-  }
-
-  class StudyGroupMessage {
-    -id: Integer
-    -groupId: Integer
-    -accountId: Integer
-    -type: String
-    -title: String
-    -content: String
-    -createdAt: LocalDateTime
-  }
-
-  class LearningResource {
-    -id: Integer
-    -title: String
-    -fileName: String
-    -storedName: String
-    -contentType: String
-    -fileSize: Long
-    -visible: boolean
-    -accountId: Integer «软引用»
-  }
-
-  class Dictionary {
-    -id: Integer
-    -word: String
-    -translation: String
-  }
-
-  class Cet4Word {
-    -id: Integer
-    -word: String
-    -translation: String
-  }
-
-  class Cet6Word {
-    -id: Integer
-    -word: String
-    -translation: String
-  }
-
-  class TestQuestionContent {
-    -stem: String
-    -options: List<QuestionOption>
-    -answer: List<String>
-    -analysis: String
-    +normalizeAndValidate(kind): void
-  }
-
-  class QuestionOption {
-    -key: String
-    -text: String
-  }
-
-  enum TestQuestionKind {
-    SINGLE
-    MULTIPLE
-    BLANK
-    --
-    -code: String
-    -label: String
-  }
+package "resource   资源" #FDF4DF {
+  interface ResourceAccessQuery
+  interface ResourceCatalog
+  class LearningResourceServiceImpl
 }
-
-' ============================ 安全与基础设施 ============================
-package "config · filter · utils" #FFF3E0 {
-
-  class SecurityConfiguration {
-    +filterChain(HttpSecurity): SecurityFilterChain
-    -onAuthenticationSuccess(...)
-    -onAuthenticationFailure(...)
-  }
-  class JwtAuthorizeFilter {
-    +doFilterInternal(request, response, chain): void
-  }
-  class CorsFilter
-  class FlowLimitFilter {
-    -tryCount(ip): boolean
-  }
-  class JwtUtils {
-    +createJwt(details, id, username): String
-    +resolveJwt(token): DecodedJWT
-    +expireTime(): Date
-    +invalidateToken(token): boolean
-  }
+package "assessment   题库与测试" #FDF4DF {
+  interface AssessmentQuery
+  interface QuestionSetCatalog
+  interface QuestionValidator
 }
-
-' ============================ MyBatis-Plus 框架基类 ============================
-package "MyBatis-Plus（框架基类）" #DDDDDD {
-  abstract class "BaseMapper<T>" as BaseMapper
-  abstract class "ServiceImpl<M, T>" as MPServiceImpl
+GroupTaskServiceImpl --> CourseCatalog
+GroupTaskServiceImpl --> ResourceCatalog
+GroupTaskServiceImpl --> QuestionSetCatalog
+GroupTaskCompletionService --> CourseProgressQuery
+GroupTaskCompletionService --> ResourceAccessQuery
+GroupTaskCompletionService --> AssessmentQuery
+CourseProgressServiceImpl --> QuestionSetCatalog
+package "admin   管理端编排" #EAF1FC {
+  class AdminAiController
+  class AdminAiServiceImpl
+  class AdminNotificationController
+  class AdminNotificationService
+  AdminAiController --> AdminAiServiceImpl
+  AdminNotificationController --> AdminNotificationService
 }
-
-' ============================ 继承与实现 ============================
-
-AccountMapper ..|> BaseMapper
-AccountPointsMapper ..|> BaseMapper
-CheckInRecordMapper ..|> BaseMapper
-NotificationMapper ..|> BaseMapper
-CourseMapper ..|> BaseMapper
-CourseChapterMapper ..|> BaseMapper
-CourseQuestionSetMapper ..|> BaseMapper
-CourseProgressMapper ..|> BaseMapper
-CourseStudyLogMapper ..|> BaseMapper
-CourseRewardMapper ..|> BaseMapper
-QuestionSetMapper ..|> BaseMapper
-QuestionSetItemMapper ..|> BaseMapper
-TestTypeMapper ..|> BaseMapper
-TestQuestionMapper ..|> BaseMapper
-TestRecordMapper ..|> BaseMapper
-StudyGroupMapper ..|> BaseMapper
-StudyGroupMemberMapper ..|> BaseMapper
-StudyGroupMessageMapper ..|> BaseMapper
-LearningResourceMapper ..|> BaseMapper
-DictionaryMapper ..|> BaseMapper
-Cet4WordMapper ..|> BaseMapper
-Cet6WordMapper ..|> BaseMapper
-
-AccountServiceImpl ..|> AccountService
-AccountPointsServiceImpl ..|> AccountPointsService
-CheckInServiceImpl ..|> CheckInService
-NotificationServiceImpl ..|> NotificationService
-CourseProgressServiceImpl ..|> CourseProgressService
-CourseServiceImpl ..|> CourseService
-QuestionSetServiceImpl ..|> QuestionSetService
-TestTypeServiceImpl ..|> TestTypeService
-TestQuestionServiceImpl ..|> TestQuestionService
-KnowledgeTestServiceImpl ..|> KnowledgeTestService
-WordTestServiceImpl ..|> WordTestService
-LearningResourceServiceImpl ..|> LearningResourceService
-DictionaryServiceImpl ..|> DictionaryService
-StudyGroupServiceImpl ..|> StudyGroupService
-CetWordServiceImpl ..|> CetWordService
-
-AccountServiceImpl --|> MPServiceImpl
-CheckInServiceImpl --|> MPServiceImpl
-NotificationServiceImpl --|> MPServiceImpl
-CourseServiceImpl --|> MPServiceImpl
-CourseProgressServiceImpl --|> MPServiceImpl
-QuestionSetServiceImpl --|> MPServiceImpl
-TestTypeServiceImpl --|> MPServiceImpl
-TestQuestionServiceImpl --|> MPServiceImpl
-KnowledgeTestServiceImpl --|> BaseTestService
-WordTestServiceImpl --|> BaseTestService
-BaseTestService --|> MPServiceImpl
-LearningResourceServiceImpl --|> MPServiceImpl
-StudyGroupServiceImpl --|> MPServiceImpl
-DictionaryServiceImpl --|> MPServiceImpl
-
-AccountServiceImpl ..> AccountMapper : «bind» M/T
-AccountServiceImpl ..> BaseMapper
-CheckInServiceImpl ..> AccountPointsService : 签到发积分
-CourseProgressServiceImpl ..> AccountPointsService : 完成课程发积分
-QuestionSetServiceImpl ..> TestQuestionService
-KnowledgeTestServiceImpl ..> TestTypeService
-TestQuestionServiceImpl ..> QuestionSetItemMapper : 引用校验
-TestTypeServiceImpl ..> TestQuestionMapper : 删除前校验
-TestTypeServiceImpl ..> TestRecordMapper : 删除前校验
-BaseTestService ..> TestRecordMapper : «bind» M/T
-StudyGroupController ..> StudyGroupService
-StudyGroupServiceImpl ..> AccountService : 成员用户名
-StudyGroupServiceImpl ..> StudyGroupMemberMapper : 成员关系
-StudyGroupServiceImpl ..> StudyGroupMessageMapper : 消息与任务
-LearningResourceServiceImpl ..> AccountMapper
-
-' ============================ controller → service ============================
-
-AuthorizeController ..> AccountService
-UserController ..> AccountService
-ProfileController ..> AccountService
-AdminController ..> AccountService
-AdminController ..> NotificationService
-NotificationController ..> NotificationService
-AccountPointsController ..> AccountPointsService
-CheckInController ..> CheckInService
-DictionaryController ..> DictionaryService
-CetWordController ..> CetWordService
-CourseProgressController ..> CourseProgressService
-AdminCourseController ..> CourseService
-QuestionSetController ..> QuestionSetService
-AdminQuestionSetController ..> QuestionSetService
-TestTypeController ..> TestTypeService
-TestQuestionController ..> TestQuestionService
-TestQuestionController ..> TestTypeService
-AdminTestBankController ..> TestTypeService
-AdminTestBankController ..> TestQuestionService
-KnowledgeTestController ..> KnowledgeTestService
-WordTestController ..> WordTestService
-ResourceController ..> LearningResourceService
-AdminResourceController ..> LearningResourceService
-
-' ============================ 安全链路 ============================
-
-SecurityConfiguration ..> JwtUtils
-SecurityConfiguration ..> JwtAuthorizeFilter
-SecurityConfiguration ..> AccountService
-JwtAuthorizeFilter ..> JwtUtils
-
-note bottom of JwtUtils
-  JWT 签发与解析；
-  登出 token 写入 Redis 黑名单
-end note
-note bottom of FlowLimitFilter
-  基于 Redis 的 IP 限流，
-  超阈值返回 429
-end note
-
-' ============================ 实体关系（外键） ============================
-
-Account "1" --> "0..1" AccountPoints : 积分总账
-Account "1" --> "*" CheckInRecord : 每日签到
-Account "1" --> "*" Notification : 站内通知
-Account "1" --> "*" TestRecord : 测试成绩
-Account "1" --> "*" CourseProgress : 学习进度
-Account "1" --> "*" CourseStudyLog : 学习流水
-Account "1" --> "*" CourseReward : 课程奖励
-
-Course "1" *-- "*" CourseChapter : 章节（级联删除）
-Course "1" *-- "*" CourseQuestionSet : 关联题集
-Course "1" *-- "*" CourseReward : 奖励发放
-QuestionSet "1" *-- "*" QuestionSetItem
-QuestionSetItem "*" --> "1" TestQuestion
-
-TestType "1" --> "*" TestQuestion
-
-TestQuestion ..> TestQuestionContent : content 列 «JSON»
-TestQuestionContent o-- QuestionOption
-TestQuestionContent ..> TestQuestionKind
-
-TestRecord --|> BaseTestRecord
-WordTestRecord --|> BaseTestRecord : 接口出入参
-TestRecord ..> TestCategory : category 列
-StudyGroup "1" *-- "*" StudyGroupMember : 成员（含组长，级联删除）
-StudyGroup "1" *-- "*" StudyGroupMessage : 消息与任务（级联删除）
-TestRecord ..> KnowledgeTestAnswer : detail 列 «JSON»
-TestRecord "*" --> "0..1" QuestionSet : 题集模式
-LearningResource ..> Account : accountId 软引用
-
-note bottom of TestQuestionContent
-  题干/选项/答案/解析以 JSON
-  存于 db_test_question.content，
-  kind 决定结构与校验规则
-end note
-
+package "ai   模型适配" #F0F1F4 {
+  interface AiClient
+  class OpenAiCompatibleAiClient
+  OpenAiCompatibleAiClient ..|> AiClient
+}
+AdminAiServiceImpl --> AiClient
+AdminAiServiceImpl --> QuestionValidator
+package "discussion   讨论" #EAF1FC {
+  class DiscussionServiceImpl
+}
+package "identity   账号与身份" #F1EEFB {
+  interface AccountRecipients
+  interface AccountDirectory
+  class AccountAdminController
+  class AccountServiceImpl
+  AccountAdminController --> AccountServiceImpl
+}
+package "incentive   签到与积分" #F1EEFB {
+  interface AccountPointsService
+  class CheckInServiceImpl
+  CheckInServiceImpl --> AccountPointsService
+}
+package "notification   站内通知" #F1EEFB {
+  interface NotificationWriter {
+    +send()
+    +sendBatch()
+  }
+  class NotificationServiceImpl
+  NotificationServiceImpl ..|> NotificationWriter
+}
+GroupTaskSettlementService --> AccountPointsService
+GroupTaskSettlementService --> NotificationWriter
+CourseProgressServiceImpl --> AccountPointsService
+StudyGroupMemberQuery --> AccountDirectory
+LearningResourceServiceImpl --> AccountDirectory
+DiscussionServiceImpl --> AccountDirectory
+DiscussionServiceImpl --> NotificationWriter
+AdminNotificationService --> AccountRecipients
+AdminNotificationService --> NotificationWriter
+AccountServiceImpl --> NotificationWriter
+CourseCatalog -[hidden]down-> CourseProgressServiceImpl
+ResourceCatalog -[hidden]down-> LearningResourceServiceImpl
+GroupTaskItemJudge -[hidden]down-> AdminAiController
+AdminAiController -[hidden]down-> AdminNotificationController
+LearningResourceServiceImpl -[hidden]down-> DiscussionServiceImpl
+AccountRecipients -[hidden]down-> AccountAdminController
+CourseProgressServiceImpl -[hidden]down-> CheckInServiceImpl
+legend bottom
+  实线表示调用，虚线三角表示接口实现。模块间只依赖公开接口，模块内部分服务省略接口层。
+  课程、资源、测试、签到与小组发布 LearningActivityRecorded，监听器在原事务提交后触发结算。
+  仅展示主要调用关系。各模块的实体与 Mapper 位于 internal.persistence，排行只读，管理端不持有 Mapper。
+endlegend
 @enduml

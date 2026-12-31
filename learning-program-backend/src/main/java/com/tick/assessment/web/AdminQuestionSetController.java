@@ -1,9 +1,9 @@
 package com.tick.assessment.web;
 
-import com.tick.entity.RestBean;
+import com.tick.assessment.internal.QuestionSetService;
 import com.tick.assessment.web.request.QuestionSetSaveVO;
 import com.tick.assessment.web.response.QuestionSetVO;
-import com.tick.assessment.internal.QuestionSetService;
+import com.tick.web.RestBean;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;

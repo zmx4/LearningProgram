@@ -15,7 +15,7 @@
     "build:ssr:client": "vite build --mode ssr --outDir dist/ssr/client",
     "build:ssr:server": "vite build --ssr src/entry-server.ts --outDir dist/ssr/server",
     "test:ssr": "pnpm run build:ssr && node --test tests/ssr-routes.test.mjs",
-    "test:modules": "node --test tests/feature-boundaries.test.mjs",
+    "test:modules": "node --test tests/feature-boundaries.test.mjs tests/client-routes.test.mjs",
     "test:notifications": "node --test tests/notification-unread.test.mjs",
     "start": "node server.mjs --prod"
   },

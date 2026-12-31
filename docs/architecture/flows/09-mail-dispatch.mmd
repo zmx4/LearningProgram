@@ -37,9 +37,9 @@ flowchart TD
   p10 --> e0
 
   %% 证据：
-  %% - EmailCodeService.java:48-73（频控、生成、存 Redis、投递）
-  %% - MailDispatcher.java:35-47（队列优先与降级）
-  %% - MailDelivery.java:32-66（SMTP / 日志双模式，永不抛异常）
-  %% - MailProperties.java:13-46（delivery、queue、code 配置）
-  %% - RabbitMailProducer.java:30-35 / RabbitMailConsumer.java:23-31（发布与消费）
-  %% - AuthorizeController.java:58-67（ask-code 接口）
+  %% - mail/EmailCodeService.java（频控、生成、存 Redis、投递）
+  %% - mail/MailDispatcher.java（队列优先与降级）
+  %% - mail/MailDelivery.java（SMTP / 日志双模式，永不抛异常）
+  %% - mail/MailProperties.java（delivery、queue、code 配置）
+  %% - mail/RabbitMailProducer.java / mail/RabbitMailConsumer.java（发布与消费）
+  %% - identity/web/AuthorizeController.java（ask-code 接口）
