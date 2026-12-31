@@ -1,12 +1,12 @@
 package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.tick.assessment.api.QuestionSetCatalog;
 import com.tick.contracts.LearningActivityRecorded;
-import com.tick.entity.dto.Course;
+import com.tick.course.api.CourseCatalog;
 import com.tick.entity.dto.GroupTaskItem;
 import com.tick.entity.dto.GroupTaskProgress;
-import com.tick.entity.dto.LearningResource;
-import com.tick.entity.dto.QuestionSet;
+import com.tick.resource.api.ResourceCatalog;
 import com.tick.entity.dto.StudyGroupMember;
 import com.tick.entity.dto.StudyGroupMessage;
 import com.tick.entity.vo.request.GroupTaskCreateVO;
@@ -20,11 +20,8 @@ import com.tick.entity.vo.response.MemberTaskProgressVO;
 import com.tick.group.internal.event.GroupTaskPublishedEvent;
 import com.tick.identity.api.AccountDirectory.DisplayAccount;
 import com.tick.identity.api.AccountDirectory;
-import com.tick.mapper.CourseMapper;
 import com.tick.mapper.GroupTaskItemMapper;
 import com.tick.mapper.GroupTaskProgressMapper;
-import com.tick.mapper.LearningResourceMapper;
-import com.tick.mapper.QuestionSetMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.monitor.Monitored;
 import com.tick.notification.api.NotificationMessage;
@@ -64,9 +61,9 @@ public class GroupTaskServiceImpl implements GroupTaskService {
     private final StudyGroupMessageMapper messageMapper;
     private final GroupTaskItemMapper taskItemMapper;
     private final GroupTaskProgressMapper taskProgressMapper;
-    private final CourseMapper courseMapper;
-    private final LearningResourceMapper resourceMapper;
-    private final QuestionSetMapper questionSetMapper;
+    private final CourseCatalog courseCatalog;
+    private final ResourceCatalog resourceCatalog;
+    private final QuestionSetCatalog questionSetCatalog;
     private final AccountDirectory accountDirectory;
     private final GroupTaskCompletionService completionService;
     private final ApplicationEventPublisher eventPublisher;
@@ -76,9 +73,9 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                                 StudyGroupMessageMapper messageMapper,
                                 GroupTaskItemMapper taskItemMapper,
                                 GroupTaskProgressMapper taskProgressMapper,
-                                CourseMapper courseMapper,
-                                LearningResourceMapper resourceMapper,
-                                QuestionSetMapper questionSetMapper,
+                                CourseCatalog courseCatalog,
+                                ResourceCatalog resourceCatalog,
+                                QuestionSetCatalog questionSetCatalog,
                                 AccountDirectory accountDirectory,
                                 GroupTaskCompletionService completionService,
                                 ApplicationEventPublisher eventPublisher,
@@ -87,9 +84,9 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         this.messageMapper = messageMapper;
         this.taskItemMapper = taskItemMapper;
         this.taskProgressMapper = taskProgressMapper;
-        this.courseMapper = courseMapper;
-        this.resourceMapper = resourceMapper;
-        this.questionSetMapper = questionSetMapper;
+        this.courseCatalog = courseCatalog;
+        this.resourceCatalog = resourceCatalog;
+        this.questionSetCatalog = questionSetCatalog;
         this.accountDirectory = accountDirectory;
         this.completionService = completionService;
         this.eventPublisher = eventPublisher;
@@ -299,21 +296,22 @@ public class GroupTaskServiceImpl implements GroupTaskService {
             item.setItemType(type);
             switch (type) {
                 case GroupTaskItem.TYPE_COURSE -> {
-                    Course course = itemVO.getRefId() == null ? null : courseMapper.selectById(itemVO.getRefId());
+                    CourseCatalog.Summary course = itemVO.getRefId() == null ? null
+                            : courseCatalog.findById(itemVO.getRefId());
                     if (course == null) {
                         throw new IllegalArgumentException("绑定的课程不存在");
                     }
-                    item.setRefId(course.getId());
-                    item.setTitle(course.getTitle());
+                    item.setRefId(course.id());
+                    item.setTitle(course.title());
                 }
                 case GroupTaskItem.TYPE_RESOURCE -> {
-                    LearningResource resource = itemVO.getRefId() == null ? null
-                            : resourceMapper.selectById(itemVO.getRefId());
+                    ResourceCatalog.Summary resource = itemVO.getRefId() == null ? null
+                            : resourceCatalog.findById(itemVO.getRefId());
                     if (resource == null) {
                         throw new IllegalArgumentException("绑定的资源不存在");
                     }
-                    item.setRefId(resource.getId());
-                    item.setTitle(resource.getTitle());
+                    item.setRefId(resource.id());
+                    item.setTitle(resource.title());
                 }
                 case GroupTaskItem.TYPE_WORD_TEST -> {
                     String source = itemVO.getSource() == null ? "" : itemVO.getSource().trim().toLowerCase();
@@ -328,16 +326,16 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                             : title);
                 }
                 case GroupTaskItem.TYPE_QUESTION_SET -> {
-                    QuestionSet set = itemVO.getRefId() == null ? null
-                            : questionSetMapper.selectById(itemVO.getRefId());
+                    QuestionSetCatalog.Summary set = itemVO.getRefId() == null ? null
+                            : questionSetCatalog.findById(itemVO.getRefId());
                     if (set == null) {
                         throw new IllegalArgumentException("绑定的题集不存在");
                     }
-                    item.setRefId(set.getId());
+                    item.setRefId(set.id());
                     item.setPassScore(validatePassScore(itemVO.getPassScore()));
                     String title = itemVO.getTitle() == null ? "" : itemVO.getTitle().trim();
                     item.setTitle(title.isEmpty()
-                            ? set.getTitle() + "（≥" + item.getPassScore() + "分）" : title);
+                            ? set.title() + "（≥" + item.getPassScore() + "分）" : title);
                 }
                 default -> {
                     String title = itemVO.getTitle() == null ? "" : itemVO.getTitle().trim();

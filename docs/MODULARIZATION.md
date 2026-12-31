@@ -1,12 +1,12 @@
 # LearningProgram 模块化方案
 
-**站内通知试点已完成代码迁移。** 后端的公开入口是 [NotificationWriter](../learning-program-backend/src/main/java/com/tick/notification/api/NotificationWriter.java)，Web 通过 [features/notification](../learning-program-frontend/src/features/notification/index.ts) 接入通知路由和铃铛。Tauri 仍在独立仓库维护。下一批从统一学习活动事件开始，其他业务包名与接口仍为设计目标。
+**通知、身份、积分、题库与测试（assessment）、课程（course）、资源（resource）、讨论（discussion）的后端与对应 Web 模块已完成迁移，统一学习活动事件也已切换。** 后端公开入口包括 [NotificationWriter](../learning-program-backend/src/main/java/com/tick/notification/api/NotificationWriter.java)、[AccountDirectory](../learning-program-backend/src/main/java/com/tick/identity/api/AccountDirectory.java)、[AccountRecipients](../learning-program-backend/src/main/java/com/tick/identity/api/AccountRecipients.java)、[AccountPointsService](../learning-program-backend/src/main/java/com/tick/incentive/api/AccountPointsService.java)、[QuestionSetCatalog](../learning-program-backend/src/main/java/com/tick/assessment/api/QuestionSetCatalog.java)、[AssessmentQuery](../learning-program-backend/src/main/java/com/tick/assessment/api/AssessmentQuery.java)、[QuestionValidator](../learning-program-backend/src/main/java/com/tick/assessment/api/QuestionValidator.java)、[CourseCatalog](../learning-program-backend/src/main/java/com/tick/course/api/CourseCatalog.java)、[CourseProgressQuery](../learning-program-backend/src/main/java/com/tick/course/api/CourseProgressQuery.java)、[ResourceCatalog](../learning-program-backend/src/main/java/com/tick/resource/api/ResourceCatalog.java) 与 [ResourceAccessQuery](../learning-program-backend/src/main/java/com/tick/resource/api/ResourceAccessQuery.java)。Web 端的 [features/notification](../learning-program-frontend/src/features/notification/index.ts)、[features/course](../learning-program-frontend/src/features/course/index.ts)、[features/resource](../learning-program-frontend/src/features/resource/index.ts)、[features/discussion](../learning-program-frontend/src/features/discussion/index.ts) 已接管对应页面、请求和路由；Tauri 仍在独立仓库维护。下一批迁移小组与排行，其余业务包名为设计目标。
 
 ### 迁移前后如何验证
 
-| 工作目录 | 命令 | 通知试点结果 |
+| 工作目录 | 命令 | 当前结果 |
 | --- | --- | --- |
-| `learning-program-backend` | `.\mvnw.cmd clean test` | 迁移前 182 项，迁移后 188 项通过。单独验证通知可执行 `.\mvnw.cmd test -Dtest=NotificationContractTest` |
+| `learning-program-backend` | `.\mvnw.cmd clean test` | 通知试点后 188 项；`assessment` 迁移后 223 项；本轮 B 批迁移后 247 项全部通过。可单跑 `-Dtest=CourseContractTest`、`-Dtest=ResourceContractTest`、`-Dtest=DiscussionContractTest`、`-Dtest=GroupTaskCompletionServiceTest`、`-Dtest=ModuleArchitectureTest` |
 | `learning-program-frontend` | `pnpm run test:modules` | Vue、TS 跨模块导入检查通过，覆盖别名、相对路径、重导出和字面量动态导入 |
 | `learning-program-frontend` | `pnpm run build` | 类型检查和生产构建通过 |
 | `learning-program-frontend` | `pnpm run test:ssr` | 重新构建 SSR 后，首页、通知、小组详情、讨论详情、排行榜和管理端通知这 6 条路由均通过 |
@@ -14,13 +14,17 @@
 
 [通知契约测试](../learning-program-backend/src/test/java/com/tick/notification/web/NotificationContractTest.java)通过 MockMvc 调用四条真实路由，对列表严格比对[脱敏 JSON](../learning-program-backend/src/test/resources/notifications/list.json)。测试使用模拟登录身份、实际 Spring Security 规则和独立 H2 内存库，事务逐例回滚。测试省略 JWT 签发、Redis 限流和 MySQL 特有行为。管理员群发覆盖全部、角色和指定用户，核对入库对象与 `sentCount`。
 
-[ArchUnit 测试](../learning-program-backend/src/test/java/com/tick/notification/NotificationArchitectureTest.java)限制其他业务只能引用 `notification.api`，并检查公开接口不依赖持久化类型。[小组结算测试](../learning-program-backend/src/test/java/com/tick/service/impl/GroupTaskSettlementTransactionTest.java)在独立 H2 库中阻止组长收信，验证完成台账与积分一起回滚。解除约束后连续结算两次，只增加一份积分和一条通知。
+[ArchUnit 测试](../learning-program-backend/src/test/java/com/tick/ModuleArchitectureTest.java)限制其他业务只能引用已迁移模块的 `api`（当前覆盖 `notification`、`identity`、`incentive`、`assessment`、`course`、`resource`、`discussion`），检查公开接口不依赖持久化类型，并核对业务依赖方向与 `contracts` 的独立性。`discussion` 暂不对外暴露接口，规则允许其 `api` 包为空。[小组结算测试](../learning-program-backend/src/test/java/com/tick/service/impl/GroupTaskSettlementTransactionTest.java)在独立 H2 库中阻止组长收信，验证完成台账与积分一起回滚。解除约束后连续结算两次，只增加一份积分和一条通知。
+
+`assessment` 迁移补充了 [AssessmentContractTest](../learning-program-backend/src/test/java/com/tick/assessment/web/AssessmentContractTest.java)：用真实路由覆盖题集列表/详情与 404、知识测试 typeId 与 setId 两种模式及答题明细清洗、单词测试保存与历史汇总、管理端写题库的角色限制与内容校验、游客可读的词典与词表，并核对写入触发 `LearningActivityRecorded`。另有三个公开接口的单测：[QuestionSetCatalogImplTest](../learning-program-backend/src/test/java/com/tick/assessment/internal/QuestionSetCatalogImplTest.java)、[AssessmentQueryImplTest](../learning-program-backend/src/test/java/com/tick/assessment/internal/AssessmentQueryImplTest.java)、[QuestionValidatorImplTest](../learning-program-backend/src/test/java/com/tick/assessment/internal/QuestionValidatorImplTest.java)。
+
+B 批迁移补充了三组契约测试：[CourseContractTest](../learning-program-backend/src/test/java/com/tick/course/web/CourseContractTest.java)覆盖课程详情的题集绑定顺序与题量、游客总览、章节上报完成课程且只发一次奖励、管理端权限与章节/题集全量覆盖保存；[ResourceContractTest](../learning-program-backend/src/test/java/com/tick/resource/web/ResourceContractTest.java)覆盖上传下载、访问流水与学习事件、可见性切换、隐藏或缺失文件 404、存储状态与管理员权限；[DiscussionContractTest](../learning-program-backend/src/test/java/com/tick/discussion/web/DiscussionContractTest.java)覆盖分页详情、评论通知作者（自评不通知）、文章与评论删除的本人/管理员权限及评论级联。另有四个公开接口单测：[CourseCatalogImplTest](../learning-program-backend/src/test/java/com/tick/course/internal/CourseCatalogImplTest.java)、[CourseProgressQueryImplTest](../learning-program-backend/src/test/java/com/tick/course/internal/CourseProgressQueryImplTest.java)、[ResourceCatalogImplTest](../learning-program-backend/src/test/java/com/tick/resource/internal/ResourceCatalogImplTest.java)、[ResourceAccessQueryImplTest](../learning-program-backend/src/test/java/com/tick/resource/internal/ResourceAccessQueryImplTest.java)。[GroupTaskCompletionServiceTest](../learning-program-backend/src/test/java/com/tick/service/impl/GroupTaskCompletionServiceTest.java)用模拟接口核对小组加载完成上下文时改走 `coverage` 与 `latest`，且不再触碰其它学习接口。
 
 [SSR 测试](../learning-program-frontend/tests/ssr-routes.test.mjs)检查目标页面是否参与渲染，以及客户端清单里的页面脚本和样式是否存在。目录迁移时保持页面文件名即可复用。另用同一份列表样例、模拟网络和路由回调检查了 Web 与 Tauri 通知页的空链接、小组跳转和已读操作。真实浏览器水合、桌面原生会话和 MySQL 并发结算仍待联调。
 
 ## 1. 决策与范围
 
-采用**按业务划分的模块化单体**。保留一个 Spring Boot 应用、一个 Maven 工程、现有 MySQL 库和 Vue 构建入口。先用公开接口和依赖测试建立边界，第一批只迁移站内通知。小组任务、积分和通知需要同一数据库事务，现阶段拆服务会额外引入跨进程一致性问题。
+采用**按业务划分的模块化单体**。保留一个 Spring Boot 应用、一个 Maven 工程、现有 MySQL 库和 Vue 构建入口。先用公开接口和依赖测试建立边界，从通知试点开始，再按 A/B/C 批推进。小组任务、积分和通知需要同一数据库事务，现阶段拆服务会额外引入跨进程一致性问题。
 
 沿用[小组共学主线](./GROUP_FIRST_REFACTOR.md)和[后端维护指南](./BACKEND.md)中的结算机制。外部 API、权限、路由名称、表结构、安装与启动命令保持兼容。暂缓拆 Maven 子模块、引入新消息队列、合并客户端仓库。若边界稳定后仍有构建隔离需求，再评估 Maven 多模块。
 
@@ -74,11 +78,11 @@ com.tick/
 
 ### 三处需要先解除的耦合
 
-| 当前调用 | 替代接口与迁移约束 |
-| --- | --- |
-| `LearningResourceServiceImpl` 直接查 `AccountMapper`，讨论和小组依赖完整账号对象 | `identity.api.AccountDirectory` 批量返回 ID、展示名和允许展示的头像。保留头像开关、缺失用户回退和上传人昵称映射 |
-| 课程服务直接访问 `QuestionSetMapper`、`QuestionSetItemMapper` | `assessment.api.QuestionSetCatalog` 按 ID 集合返回题集摘要和题量。课程保留绑定关系与排序，继续跳过不存在的题集 |
-| `StudyGroupController` 调用排行，`LeaderboardServiceImpl` 又依赖 `StudyGroupMemberQuery` | 把 `GET /api/groups/{id}/leaderboard` 的处理方法移至 `ranking.web`，由排行调用 `group.api.GroupMembershipQuery`。保留非成员的业务码 404、默认指标和返回结构，消除反向引用 |
+| 原耦合 | 替代接口与迁移约束 | 当前状态 |
+| --- | --- | --- |
+| `LearningResourceServiceImpl` 直接查 `AccountMapper`，讨论和小组依赖完整账号对象 | `identity.api.AccountDirectory` 批量返回 ID、展示名和允许展示的头像。保留头像开关、缺失用户回退和上传人昵称映射 | 已完成：资源、讨论、小组、结算链路已改走 `AccountDirectory`，旧 `AccountMapper` 已删除 |
+| 课程服务直接访问 `QuestionSetMapper`、`QuestionSetItemMapper` | `assessment.api.QuestionSetCatalog` 按 ID 集合返回题集摘要和题量。课程保留绑定关系与排序，继续跳过不存在的题集 | 已完成：课程保存校验与详情、小组任务发布已改走 `QuestionSetCatalog`，题集 Mapper 已迁入 `assessment.internal.persistence` |
+| `StudyGroupController` 调用排行，`LeaderboardServiceImpl` 又依赖 `StudyGroupMemberQuery` | 把 `GET /api/groups/{id}/leaderboard` 的处理方法移至 `ranking.web`，由排行调用 `group.api.GroupMembershipQuery`。保留非成员的业务码 404、默认指标和返回结构，消除反向引用 | 待 C 批处理 |
 
 ### 小组保留判定权，学习模块提供事实
 
@@ -92,17 +96,21 @@ com.tick/
 
 一次 `loadContext` 内按来源查询，空集合跳过。固定任务类型时增加成员和任务项，SQL 次数不得随成员与任务项的组合数增长。文本手动完成、旧版 `member_visit` 和入组时间判断留在小组内部。小组详情 `getDetail` 会写访问记录并发事件，须保留这一行为。任务列表、概览和排行等纯查询不发奖。
 
+`assessment.api.AssessmentQuery` 已提供 `wordAttempts` 与 `questionSetAttempts`：入参为成员 ID 集、词表来源集或题集 ID 集以及可选时间下界，返回 `Attempt(accountId, source, questionSetId, score, createdAt)` 原始记录；空集合不查库。`course.api.CourseProgressQuery.coverage` 返回 `Coverage(accountId, courseId, totalChapters, studiedChapters, lastStudiedAt)`，仅包含有学习进度的成员课程组合；`resource.api.ResourceAccessQuery.latest` 返回 `Access(accountId, resourceId, accessedAt)`，支持可选时间下界；二者空集合均不查库。`GroupTaskCompletionService` 已全部改为调用这些公开接口，不再读取课程或资源的持久化表。
+
+发布任务时，课程与资源标题分别通过 `course.api.CourseCatalog` 与 `resource.api.ResourceCatalog` 批量获取，`GroupTaskServiceImpl` 不再直接查询对应 Mapper。
+
 ### 事务和事件
 
-1. 将 `GroupLearningActivityEvent(accountId)` 原位替换为中立的 `contracts.LearningActivityRecorded(accountId)`。同步切换课程、资源、两类测试、签到和小组内发布点与监听器。`GroupTaskPublishedEvent` 仅在小组内部使用。
-2. 保持 `AFTER_COMMIT`，原写事务回滚时不触发结算。任务发布后仍遍历成员，学习写入后按账号结算。`GroupTaskSettlementService.settleForAccount` 通过 Spring 代理进入 `REQUIRES_NEW`。
-3. 在同一结算事务中先插入 `db_group_task_finish`，依靠 `uk_group_task_finish(task_id, account_id)` 去重。首次成功才按任务项数加分，并在完成者不是组长时通知组长。积分和通知加入当前事务，失败时一并回滚。进程内事件没有持久重试保证，若要补偿漏结算，另立可靠性改造任务。
+1. **已完成。** 将 `GroupLearningActivityEvent(accountId)` 原位替换为中立的 `contracts.LearningActivityRecorded(accountId)`。同步切换课程、资源、两类测试、签到和小组内发布点与监听器。`GroupTaskPublishedEvent` 仅在小组内部使用。
+2. **已完成。** 保持 `AFTER_COMMIT`，原写事务回滚时不触发结算。任务发布后仍遍历成员，学习写入后按账号结算。`GroupTaskSettlementService.settleForAccount` 通过 Spring 代理进入 `REQUIRES_NEW`。
+3. **已完成。** 在同一结算事务中先插入 `db_group_task_finish`，依靠 `uk_group_task_finish(task_id, account_id)` 去重。首次成功才按任务项数加分，并在完成者不是组长时通知组长。积分和通知加入当前事务，失败时一并回滚。进程内事件没有持久重试保证，若要补偿漏结算，另立可靠性改造任务。
 
 ## 4. Web 与桌面端
 
 Web 使用 `src/features/<业务名>/`，按需放置 `api.ts`、`types.ts`、`pages/`、`components/`、`composables/` 和公开入口 `index.ts`。分三步迁移。
 
-1. **通知已迁移。** `features/notification/api.ts` 封装列表、未读数、单条已读和全部已读。`useNotificationBadge` 在布局实例内共享未读数，已读成功后立即更新铃铛，忽略过期的轮询响应。`MainView.vue` 与通知页共用请求和类型。保留 `@/net` 的会话、错误处理与跳转约定，不在本次改写请求风格。
+1. **通知、课程、资源、讨论已迁移。** `features/notification/api.ts` 封装列表、未读数、单条已读和全部已读。`useNotificationBadge` 在布局实例内共享未读数，已读成功后立即更新铃铛，忽略过期的轮询响应。`MainView.vue` 与通知页共用请求和类型。B 批将课程、资源、讨论的页面、请求、类型和路由记录归入 `features/course`、`features/resource`、`features/discussion`：首页游客课程、小组任务表单的课程/资源选项和资源下载均改走对应模块公开函数；页面文件名保持不变以复用 SSR 测试。保留 `@/net` 的会话、错误处理与跳转约定，不在本次改写请求风格。`assessment` 前端仍留在 `views/page/tests` 与原管理页面，任务表单的题集选项暂直接请求，待后续按业务归并。
 2. 将 `components/group`、`types/group.ts`、`useGroupDetail.ts` 和小组页面一起归入 `features/group`。任务表单通过课程、资源和题集公开函数加载选项。`HomePage.vue` 负责组合小组概览、游客课程和签到卡，避免其他模块依赖首页。
 3. 路由根保留布局、守卫和 `createAppRouter`，各模块按需导出懒加载路由记录，管理页面仍挂在原管理布局下。保持 `createAppInstance` 每次创建路由，禁止在模块顶层访问浏览器存储或缓存当前用户。验证 SSR 直达、客户端水合与按路由加载样式。
 
@@ -123,10 +131,10 @@ Tauri 保留 `src/net/index.ts` 中的原生调用、代理和本地登录态处
 
 | 批次 | 实施顺序 | 放行条件 |
 | --- | --- | --- |
-| A 基础业务 | 先统一学习事件，再逐个迁移 `identity`、`incentive`、`assessment` | 登录、2FA、角色权限、积分、签到、测试记录回归通过。账号与题集批量查询已可用 |
-| B 学习与互动 | 迁移 `course`、`resource`、`discussion`，替换外部 Mapper，按业务跟进 Web | 课程绑定顺序和题量、首次奖励、资源访问记录、作者通知与原行为一致。小组已使用三个批量查询接口 |
-| C 小组与排行 | 先抽成员资格接口并迁移排行入口，再迁移任务、成员、消息、概览和对应页面 | 小组与排行无循环。重复事件、并发完成、原事务回滚、奖励失败、入组时间边界、发布前已学完课程均有回归用例 |
-| D 收尾 | 清理过渡接口和空目录，完成管理端与路由组装，更新维护指南、类图和流程图引用 | 无新增例外，旧业务包引用清零。Web 和桌面端共用流程均通过，安装启动方式不变 |
+| A 基础业务（后端已完成） | 统一学习事件后依次迁移 `identity`、`incentive`、`assessment` | 已完成：`contracts.LearningActivityRecorded` 已替换旧事件；身份、积分、题库模块已迁出旧包；`AccountDirectory`、`AccountRecipients`、`QuestionSetCatalog`、`AssessmentQuery`、`QuestionValidator` 可用；登录、2FA、角色权限、签到积分、测试记录与题集接口由既有测试及 `AssessmentContractTest` 回归 |
+| B 学习与互动（后端与 Web 已完成） | 迁移 `course`、`resource`、`discussion`，替换外部 Mapper，提供 `CourseCatalog`、`CourseProgressQuery`、`ResourceCatalog`、`ResourceAccessQuery`，按业务跟进 Web | 已完成：三个模块迁入独立包，小组发布与结算改走公开接口，课程/资源/讨论 Web 页面归入对应 `features`；三组契约测试与四个接口单测回归通过 |
+| C 小组与排行（下一批） | 先抽成员资格接口并迁移排行入口，再迁移任务、成员、消息、概览和对应页面；任务表单改用课程、资源与题集公开函数，归并 `assessment` 前端 | 小组与排行无循环。重复事件、并发完成、原事务回滚、奖励失败、入组时间边界、发布前已学完课程均有回归用例 |
+| D 收尾 | 清理过渡接口和空目录，完成 `admin` AI 与路由组装，更新维护指南、类图和流程图引用 | 无新增例外，旧业务包引用清零。Web 和桌面端共用流程均通过，安装启动方式不变 |
 
 **每批检查**
 

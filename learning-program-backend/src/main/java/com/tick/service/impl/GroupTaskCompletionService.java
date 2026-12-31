@@ -1,24 +1,19 @@
 package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.tick.entity.dto.CourseChapter;
-import com.tick.entity.dto.CourseProgress;
+import com.tick.assessment.api.AssessmentQuery;
+import com.tick.course.api.CourseProgressQuery;
 import com.tick.entity.dto.GroupMemberVisit;
 import com.tick.entity.dto.GroupTaskFinish;
 import com.tick.entity.dto.GroupTaskItem;
 import com.tick.entity.dto.GroupTaskProgress;
-import com.tick.entity.dto.ResourceAccessLog;
 import com.tick.entity.dto.StudyGroupMember;
 import com.tick.entity.dto.StudyGroupMessage;
-import com.tick.entity.dto.TestRecord;
-import com.tick.mapper.CourseChapterMapper;
-import com.tick.mapper.CourseProgressMapper;
 import com.tick.mapper.GroupMemberVisitMapper;
 import com.tick.mapper.GroupTaskFinishMapper;
 import com.tick.mapper.GroupTaskItemMapper;
 import com.tick.mapper.GroupTaskProgressMapper;
-import com.tick.mapper.ResourceAccessLogMapper;
-import com.tick.mapper.TestRecordMapper;
+import com.tick.resource.api.ResourceAccessQuery;
 import com.tick.service.impl.group.GroupTaskCompletionContext;
 import com.tick.service.impl.group.GroupTaskItemJudge;
 import com.tick.service.impl.group.GroupTaskItemState;
@@ -43,29 +38,26 @@ public class GroupTaskCompletionService {
     private final GroupTaskProgressMapper taskProgressMapper;
     private final GroupTaskFinishMapper taskFinishMapper;
     private final GroupMemberVisitMapper visitMapper;
-    private final ResourceAccessLogMapper accessLogMapper;
-    private final CourseChapterMapper chapterMapper;
-    private final CourseProgressMapper courseProgressMapper;
-    private final TestRecordMapper testRecordMapper;
+    private final CourseProgressQuery courseProgressQuery;
+    private final ResourceAccessQuery resourceAccessQuery;
+    private final AssessmentQuery assessmentQuery;
     private final Map<String, GroupTaskItemJudge> judges;
 
     public GroupTaskCompletionService(GroupTaskItemMapper taskItemMapper,
                                       GroupTaskProgressMapper taskProgressMapper,
                                       GroupTaskFinishMapper taskFinishMapper,
                                       GroupMemberVisitMapper visitMapper,
-                                      ResourceAccessLogMapper accessLogMapper,
-                                      CourseChapterMapper chapterMapper,
-                                      CourseProgressMapper courseProgressMapper,
-                                      TestRecordMapper testRecordMapper,
+                                      CourseProgressQuery courseProgressQuery,
+                                      ResourceAccessQuery resourceAccessQuery,
+                                      AssessmentQuery assessmentQuery,
                                       List<GroupTaskItemJudge> judges) {
         this.taskItemMapper = taskItemMapper;
         this.taskProgressMapper = taskProgressMapper;
         this.taskFinishMapper = taskFinishMapper;
         this.visitMapper = visitMapper;
-        this.accessLogMapper = accessLogMapper;
-        this.chapterMapper = chapterMapper;
-        this.courseProgressMapper = courseProgressMapper;
-        this.testRecordMapper = testRecordMapper;
+        this.courseProgressQuery = courseProgressQuery;
+        this.resourceAccessQuery = resourceAccessQuery;
+        this.assessmentQuery = assessmentQuery;
         this.judges = judges.stream()
                 .collect(Collectors.toUnmodifiableMap(GroupTaskItemJudge::type, Function.identity()));
     }
@@ -134,30 +126,12 @@ public class GroupTaskCompletionService {
                 .collect(Collectors.toSet());
         Map<Integer, Long> chapterCounts = new HashMap<>();
         Map<String, GroupTaskCompletionContext.CourseStudy> studies = new HashMap<>();
-        if (!courseIds.isEmpty()) {
-            for (CourseChapter chapter : chapterMapper.selectList(
-                    new LambdaQueryWrapper<CourseChapter>()
-                            .select(CourseChapter::getCourseId)
-                            .in(CourseChapter::getCourseId, courseIds))) {
-                chapterCounts.merge(chapter.getCourseId(), 1L, Long::sum);
-            }
-            if (!memberIds.isEmpty()) {
-                for (CourseProgress row : courseProgressMapper.selectList(
-                        new LambdaQueryWrapper<CourseProgress>()
-                                .select(CourseProgress::getAccountId, CourseProgress::getCourseId,
-                                        CourseProgress::getUpdatedAt)
-                                .in(CourseProgress::getCourseId, courseIds)
-                                .in(CourseProgress::getAccountId, memberIds))) {
-                    studies.compute(row.getAccountId() + "_" + row.getCourseId(), (key, study) -> {
-                        long count = study == null ? 1 : study.count() + 1;
-                        LocalDateTime lastAt = study == null ? null : study.lastAt();
-                        if (lastAt == null || (row.getUpdatedAt() != null
-                                && row.getUpdatedAt().isAfter(lastAt))) {
-                            lastAt = row.getUpdatedAt();
-                        }
-                        return new GroupTaskCompletionContext.CourseStudy(count, lastAt);
-                    });
-                }
+        if (!courseIds.isEmpty() && !memberIds.isEmpty()) {
+            for (CourseProgressQuery.Coverage coverage : courseProgressQuery.coverage(memberIds, courseIds)) {
+                chapterCounts.put(coverage.courseId(), (long) coverage.totalChapters());
+                studies.put(coverage.accountId() + "_" + coverage.courseId(),
+                        new GroupTaskCompletionContext.CourseStudy(
+                                coverage.studiedChapters(), coverage.lastStudiedAt()));
             }
         }
 
@@ -167,14 +141,9 @@ public class GroupTaskCompletionService {
                 .collect(Collectors.toSet());
         Map<String, LocalDateTime> accesses = new HashMap<>();
         if (!resourceIds.isEmpty() && !memberIds.isEmpty()) {
-            for (ResourceAccessLog log : accessLogMapper.selectList(
-                    new LambdaQueryWrapper<ResourceAccessLog>()
-                            .select(ResourceAccessLog::getAccountId, ResourceAccessLog::getResourceId,
-                                    ResourceAccessLog::getAccessedAt)
-                            .in(ResourceAccessLog::getResourceId, resourceIds)
-                            .in(ResourceAccessLog::getAccountId, memberIds)
-                            .ge(taskWindowStart != null, ResourceAccessLog::getAccessedAt, taskWindowStart))) {
-                accesses.merge(log.getAccountId() + "_" + log.getResourceId(), log.getAccessedAt(),
+            for (ResourceAccessQuery.Access access : resourceAccessQuery.latest(
+                    memberIds, resourceIds, taskWindowStart)) {
+                accesses.merge(access.accountId() + "_" + access.resourceId(), access.accessedAt(),
                         (a, b) -> a.isAfter(b) ? a : b);
             }
         }
@@ -192,17 +161,10 @@ public class GroupTaskCompletionService {
                 .map(GroupTaskItem::getSource).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         if (!wordSources.isEmpty() && !memberIds.isEmpty()) {
-            for (TestRecord record : testRecordMapper.selectList(
-                    new LambdaQueryWrapper<TestRecord>()
-                            .select(TestRecord::getAccountId, TestRecord::getSource,
-                                    TestRecord::getScore, TestRecord::getCreatedAt)
-                            .eq(TestRecord::getCategory, "word")
-                            .in(TestRecord::getAccountId, memberIds)
-                            .in(TestRecord::getSource, wordSources)
-                            .ge(taskWindowStart != null, TestRecord::getCreatedAt, taskWindowStart))) {
-                wordTests.computeIfAbsent(record.getAccountId() + "_" + record.getSource(),
+            for (AssessmentQuery.Attempt attempt : assessmentQuery.wordAttempts(memberIds, wordSources, taskWindowStart)) {
+                wordTests.computeIfAbsent(attempt.accountId() + "_" + attempt.source(),
                         key -> new ArrayList<>()).add(new GroupTaskCompletionContext.TestScore(
-                                record.getScore() == null ? 0 : record.getScore(), record.getCreatedAt()));
+                                attempt.score(), attempt.createdAt()));
             }
         }
 
@@ -212,17 +174,11 @@ public class GroupTaskCompletionService {
                 .map(GroupTaskItem::getRefId).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         if (!questionSetIds.isEmpty() && !memberIds.isEmpty()) {
-            for (TestRecord record : testRecordMapper.selectList(
-                    new LambdaQueryWrapper<TestRecord>()
-                            .select(TestRecord::getAccountId, TestRecord::getSetId,
-                                    TestRecord::getScore, TestRecord::getCreatedAt)
-                            .eq(TestRecord::getCategory, "knowledge")
-                            .in(TestRecord::getAccountId, memberIds)
-                            .in(TestRecord::getSetId, questionSetIds)
-                            .ge(taskWindowStart != null, TestRecord::getCreatedAt, taskWindowStart))) {
-                questionSetTests.computeIfAbsent(record.getAccountId() + "_" + record.getSetId(),
+            for (AssessmentQuery.Attempt attempt : assessmentQuery.questionSetAttempts(
+                    memberIds, questionSetIds, taskWindowStart)) {
+                questionSetTests.computeIfAbsent(attempt.accountId() + "_" + attempt.questionSetId(),
                         key -> new ArrayList<>()).add(new GroupTaskCompletionContext.TestScore(
-                                record.getScore() == null ? 0 : record.getScore(), record.getCreatedAt()));
+                                attempt.score(), attempt.createdAt()));
             }
         }
 

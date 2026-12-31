@@ -1,6 +1,7 @@
 package com.tick.service.impl;
 
 import com.tick.ai.AiClient;
+import com.tick.assessment.internal.QuestionValidatorImpl;
 import com.tick.entity.vo.request.AiChapterSummaryRequestVO;
 import com.tick.entity.vo.request.AiNotificationDraftRequestVO;
 import com.tick.entity.vo.request.AiQuestionGenerateVO;
@@ -31,7 +32,7 @@ class AdminAiServiceImplTest {
                     + "{\"kind\":\"single\",\"content\":{\"stem\":\"HTTPS 默认端口是？\",\"options\":[{\"key\":\"A\",\"text\":\"443\"},{\"key\":\"B\",\"text\":\"8080\"}],\"answer\":[\"A\"]}}"
                     + "]}\n```";
         };
-        AdminAiServiceImpl service = new AdminAiServiceImpl(client);
+        AdminAiServiceImpl service = new AdminAiServiceImpl(client, new QuestionValidatorImpl());
         AiQuestionGenerateVO request = new AiQuestionGenerateVO();
         request.setKind("single");
         request.setMaterial("HTTP 协议基础");
@@ -41,10 +42,10 @@ class AdminAiServiceImplTest {
 
         assertEquals(2, drafts.size());
         assertEquals("single", drafts.get(0).kind());
-        assertEquals("HTTP 默认端口是？", drafts.get(0).content().getStem());
-        assertEquals(List.of("B"), drafts.get(0).content().getAnswer());
-        assertTrue(drafts.get(0).content().getAnalysis().contains("80"));
-        assertEquals("HTTPS 默认端口是？", drafts.get(1).content().getStem());
+        assertEquals("HTTP 默认端口是？", drafts.get(0).content().stem());
+        assertEquals(List.of("B"), drafts.get(0).content().answer());
+        assertTrue(drafts.get(0).content().analysis().contains("80"));
+        assertEquals("HTTPS 默认端口是？", drafts.get(1).content().stem());
         assertTrue(capturedPrompt.get().contains("HTTP 协议基础"));
         assertTrue(capturedPrompt.get().contains("3 道"));
         assertTrue(capturedPrompt.get().contains("\"kind\":\"single\""));
@@ -54,7 +55,7 @@ class AdminAiServiceImplTest {
     void generateQuestionsAcceptsBlankKind() {
         AiClient client = (systemPrompt, userPrompt) -> "{\"questions\":[{\"kind\":\"blank\",\"content\":"
                 + "{\"stem\":\"____ 是 HTTP 的默认端口。\",\"options\":[],\"answer\":[\"80\"],\"analysis\":\"默认端口 80。\"}}]}";
-        AdminAiServiceImpl service = new AdminAiServiceImpl(client);
+        AdminAiServiceImpl service = new AdminAiServiceImpl(client, new QuestionValidatorImpl());
         AiQuestionGenerateVO request = new AiQuestionGenerateVO();
         request.setKind("blank");
         request.setMaterial("HTTP 默认端口");
@@ -64,15 +65,15 @@ class AdminAiServiceImplTest {
 
         assertEquals(1, drafts.size());
         assertEquals("blank", drafts.get(0).kind());
-        assertEquals(List.of("80"), drafts.get(0).content().getAnswer());
-        assertTrue(drafts.get(0).content().getOptions().isEmpty());
+        assertEquals(List.of("80"), drafts.get(0).content().answer());
+        assertTrue(drafts.get(0).content().options().isEmpty());
     }
 
     @Test
     void generateQuestionsRejectsWhenNoDraftPassesValidation() {
         AiClient client = (systemPrompt, userPrompt) -> "{\"questions\":[{\"kind\":\"single\",\"content\":"
                 + "{\"stem\":\"缺选项\",\"options\":[],\"answer\":[\"A\"]}}]}";
-        AdminAiServiceImpl service = new AdminAiServiceImpl(client);
+        AdminAiServiceImpl service = new AdminAiServiceImpl(client, new QuestionValidatorImpl());
         AiQuestionGenerateVO request = new AiQuestionGenerateVO();
         request.setKind("single");
         request.setMaterial("测试材料");
@@ -86,14 +87,14 @@ class AdminAiServiceImplTest {
 
     @Test
     void generateQuestionsRejectsUnparseableResponseAndBadInput() {
-        AdminAiServiceImpl badResponse = new AdminAiServiceImpl((system, user) -> "抱歉，我无法生成题目");
+        AdminAiServiceImpl badResponse = new AdminAiServiceImpl((system, user) -> "抱歉，我无法生成题目", new QuestionValidatorImpl());
         AiQuestionGenerateVO request = new AiQuestionGenerateVO();
         request.setKind("multiple");
         request.setMaterial("计算机网络");
         request.setCount(2);
         assertThrows(AiUnavailableException.class, () -> badResponse.generateQuestions(request));
 
-        AdminAiServiceImpl service = new AdminAiServiceImpl((system, user) -> "{}");
+        AdminAiServiceImpl service = new AdminAiServiceImpl((system, user) -> "{}", new QuestionValidatorImpl());
         AiQuestionGenerateVO blankMaterial = new AiQuestionGenerateVO();
         blankMaterial.setKind("single");
         blankMaterial.setMaterial(" ");
@@ -114,7 +115,7 @@ class AdminAiServiceImplTest {
     @Test
     void summarizeChapterStripsCodeFence() {
         AiClient client = (systemPrompt, userPrompt) -> "```markdown\n### 本章摘要\n本章介绍 HTTP 协议。\n```";
-        AdminAiServiceImpl service = new AdminAiServiceImpl(client);
+        AdminAiServiceImpl service = new AdminAiServiceImpl(client, new QuestionValidatorImpl());
         AiChapterSummaryRequestVO request = new AiChapterSummaryRequestVO();
         request.setTitle("HTTP 基础");
         request.setContent("HTTP 是超文本传输协议，默认端口为 80，HTTPS 默认端口为 443。");
@@ -126,7 +127,7 @@ class AdminAiServiceImplTest {
 
     @Test
     void summarizeChapterRejectsTooShortOrTooLongContent() {
-        AdminAiServiceImpl service = new AdminAiServiceImpl((system, user) -> "### 本章摘要");
+        AdminAiServiceImpl service = new AdminAiServiceImpl((system, user) -> "### 本章摘要", new QuestionValidatorImpl());
         AiChapterSummaryRequestVO tooShort = new AiChapterSummaryRequestVO();
         tooShort.setTitle("标题");
         tooShort.setContent("太短");
@@ -143,7 +144,7 @@ class AdminAiServiceImplTest {
         String longTitle = "标".repeat(100);
         String longContent = "内".repeat(600);
         AiClient client = (systemPrompt, userPrompt) -> "{\"title\":\"" + longTitle + "\",\"content\":\"" + longContent + "\"}";
-        AdminAiServiceImpl service = new AdminAiServiceImpl(client);
+        AdminAiServiceImpl service = new AdminAiServiceImpl(client, new QuestionValidatorImpl());
         AiNotificationDraftRequestVO request = new AiNotificationDraftRequestVO();
         request.setPurpose("提醒用户周五晚系统维护");
         request.setAudience("全体用户");
@@ -159,13 +160,13 @@ class AdminAiServiceImplTest {
         AiNotificationDraftRequestVO request = new AiNotificationDraftRequestVO();
         request.setPurpose("发布新功能");
 
-        AdminAiServiceImpl incomplete = new AdminAiServiceImpl((system, user) -> "{\"title\":\"只有标题\"}");
+        AdminAiServiceImpl incomplete = new AdminAiServiceImpl((system, user) -> "{\"title\":\"只有标题\"}", new QuestionValidatorImpl());
         assertThrows(AiUnavailableException.class, () -> incomplete.draftNotification(request));
 
-        AdminAiServiceImpl malformed = new AdminAiServiceImpl((system, user) -> "not json");
+        AdminAiServiceImpl malformed = new AdminAiServiceImpl((system, user) -> "not json", new QuestionValidatorImpl());
         assertThrows(AiUnavailableException.class, () -> malformed.draftNotification(request));
 
-        AdminAiServiceImpl service = new AdminAiServiceImpl((system, user) -> "{}");
+        AdminAiServiceImpl service = new AdminAiServiceImpl((system, user) -> "{}", new QuestionValidatorImpl());
         AiNotificationDraftRequestVO blankPurpose = new AiNotificationDraftRequestVO();
         blankPurpose.setPurpose(" ");
         assertThrows(IllegalArgumentException.class, () -> service.draftNotification(blankPurpose));

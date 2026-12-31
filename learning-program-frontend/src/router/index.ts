@@ -1,6 +1,9 @@
 import { createMemoryHistory, createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { currentRole, unauthorized } from '@/net'
 import { notificationRoute } from '@/features/notification'
+import { adminCourseRoute, courseRoutes } from '@/features/course'
+import { adminResourceRoute, resourceRoutes } from '@/features/resource'
+import { discussionRoutes } from '@/features/discussion'
 
 /** 路由表：welcome 为登录注册壳，MainView 承载登录后页面（含侧边栏），AdminView 承载管理员后台。 */
 const routes: RouteRecordRaw[] = [
@@ -60,40 +63,15 @@ const routes: RouteRecordRaw[] = [
     },{
         path: '/courses',
         component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'courses',
-            component: () => import('@/views/page/CoursesPage.vue'),
-            meta: { title: '我的课程' }
-        },{
-            path: ':id',
-            name: 'course-study',
-            component: () => import('@/views/page/CourseStudyPage.vue'),
-            meta: { title: '课程学习' }
-        }]
+        children: courseRoutes
     },{
         path: '/resources',
         component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'resources',
-            component: () => import('@/views/page/ResourcesPage.vue'),
-            meta: { title: '学习资源' }
-        }]
+        children: resourceRoutes
     },{
         path: '/discussions',
         component: () => import('@/views/MainView.vue'),
-        children: [{
-            path: '',
-            name: 'discussions',
-            component: () => import('@/views/page/DiscussionPage.vue'),
-            meta: { title: '讨论区' }
-        },{
-            path: ':id',
-            name: 'discussion-detail',
-            component: () => import('@/views/page/DiscussionDetailPage.vue'),
-            meta: { title: '文章详情' }
-        }]
+        children: discussionRoutes
     },{
         path: '/groups',
         component: () => import('@/views/MainView.vue'),
@@ -161,17 +139,10 @@ const routes: RouteRecordRaw[] = [
             name: 'admin-sets',
             component: () => import('@/views/admin/AdminQuestionSets.vue'),
             meta: { title: '题集管理' }
-        },{
-            path: 'courses',
-            name: 'admin-courses',
-            component: () => import('@/views/admin/AdminCourses.vue'),
-            meta: { title: '课程管理' }
-        },{
-            path: 'resources',
-            name: 'admin-resources',
-            component: () => import('@/views/admin/AdminResources.vue'),
-            meta: { title: '资源管理' }
-        },{
+        },
+        adminCourseRoute,
+        adminResourceRoute,
+        {
             path: 'notifications',
             name: 'admin-notifications',
             component: () => import('@/views/admin/AdminNotifications.vue'),

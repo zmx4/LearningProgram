@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { currentUserId, del, get, post } from '@/net'
-import { downloadResourceFile } from '@/utils/resources'
+import { downloadResourceFile } from '@/features/resource'
 import type { GroupDetail, GroupMember, GroupMessage, GroupTask, TaskItem } from '@/types/group'
 
 /**

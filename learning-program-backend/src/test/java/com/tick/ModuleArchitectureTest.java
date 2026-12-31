@@ -17,15 +17,17 @@ class ModuleArchitectureTest {
             .importPackages("com.tick");
 
     @ParameterizedTest
-    @ValueSource(strings = {"notification", "identity", "incentive"})
+    @ValueSource(strings = {"notification", "identity", "incentive", "assessment", "course", "resource", "discussion"})
     void otherModulesCanOnlyUseThePublicApi(String module) {
         String root = "com.tick." + module;
         classes().that().resideInAPackage(root + "..")
                 .and().resideOutsideOfPackage(root + ".api..")
                 .should().onlyHaveDependentClassesThat().resideInAPackage(root + "..")
                 .check(APPLICATION);
+        // 模块可以暂不对外暴露接口（如 discussion），此时 api 规则没有可检查的类
         classes().that().resideInAPackage(root + ".api..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage("java..", root + ".api..")
+                .allowEmptyShould(true)
                 .check(APPLICATION);
     }
 
@@ -41,6 +43,13 @@ class ModuleArchitectureTest {
                 "com.tick.ratelimit..", "com.tick.utils..", "com.tick.notification.api..");
         checkDependencies("incentive", "com.tick.incentive..", "com.tick.entity", "com.tick.contracts..",
                 "com.tick.monitor..");
+        checkDependencies("assessment", "com.tick.assessment..", "com.tick.entity", "com.tick.contracts..");
+        checkDependencies("course", "com.tick.course..", "com.tick.entity", "com.tick.contracts..",
+                "com.tick.assessment.api..", "com.tick.incentive.api..", "com.tick.monitor..");
+        checkDependencies("resource", "com.tick.resource..", "com.tick.entity", "com.tick.contracts..",
+                "com.tick.identity.api..", "com.tick.storage..");
+        checkDependencies("discussion", "com.tick.discussion..", "com.tick.entity", "com.tick.exception..",
+                "com.tick.identity.api..", "com.tick.notification.api..");
         checkDependencies("admin", "com.tick.admin..", "com.tick.entity", "com.tick.identity.api..",
                 "com.tick.notification.api..");
     }

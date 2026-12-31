@@ -5,15 +5,9 @@ import { useI18n } from 'vue-i18n'
 import { ArrowRight, Trophy, User, UserFilled } from '@element-plus/icons-vue'
 import CheckInCard from '@/components/CheckInCard.vue'
 import GroupActions from '@/components/group/GroupActions.vue'
-import { get, publicGet, unauthorized } from '@/net'
+import { get, unauthorized } from '@/net'
+import { fetchPublicCourseOverview, type CourseProgress } from '@/features/course'
 import type { GroupSummary } from '@/types/group'
-
-interface GuestCourse {
-  courseId: number
-  title: string
-  description: string | null
-  chapterCount: number
-}
 
 interface TodoItem {
   key: string
@@ -52,7 +46,7 @@ const todoTotal = ref(0)
 const totalOngoing = ref(0)
 const totalOverdue = ref(0)
 const totalCompleted = ref(0)
-const guestCourses = ref<GuestCourse[]>([])
+const guestCourses = ref<CourseProgress[]>([])
 const loadingGroups = ref(false)
 const loadFailed = ref(false)
 const todayLabel = ref('')
@@ -79,10 +73,10 @@ function formatGroupDate(value: string) {
 }
 
 function loadGuestCourses() {
-  publicGet<{ courses?: GuestCourse[] }>('/api/courses/progress', data => {
+  fetchPublicCourseOverview(courses => {
     if (disposed) return
-    guestCourses.value = data.courses ?? []
-  }, () => undefined)
+    guestCourses.value = courses
+  })
 }
 
 function applyOverview(data: GroupOverview) {

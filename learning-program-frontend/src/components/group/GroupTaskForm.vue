@@ -3,6 +3,8 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { get, post } from '@/net'
+import { fetchCourseOptions } from '@/features/course'
+import { fetchResourceOptions } from '@/features/resource'
 import type { GroupMessage, NamedOption, TaskItemDraft, TaskItemType } from '@/types/group'
 
 const props = defineProps<{ groupId: number }>()
@@ -33,14 +35,14 @@ watch(() => itemDraft.value.type, () => {
 })
 
 function loadBindOptions() {
-  get<{ courses: { id: number; title: string }[] }>('/api/courses/progress', data => {
+  fetchCourseOptions(options => {
     if (disposed) return
-    courseOptions.value = (data.courses ?? []).map(course => ({ id: course.id, title: course.title }))
-  }, () => undefined)
-  get<{ id: number; title: string }[]>('/api/resources', data => {
+    courseOptions.value = options
+  })
+  fetchResourceOptions(options => {
     if (disposed) return
-    resourceOptions.value = data.map(resource => ({ id: resource.id, title: resource.title }))
-  }, () => undefined)
+    resourceOptions.value = options
+  })
   get<{ id: number; title: string }[]>('/api/question-sets', data => {
     if (disposed) return
     questionSetOptions.value = data.map(set => ({ id: set.id, title: set.title }))

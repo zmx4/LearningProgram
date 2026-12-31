@@ -75,19 +75,28 @@ LearningProgram/
 │   └── INSTALLATION.md          # 安装与运行文档
 ├── learning-program-backend/    # Spring Boot 后端
 │   └── src/main/java/com/tick/
+│       ├── admin/               # 管理端编排（如群发通知）
+│       ├── assessment/          # 词库、词典、测试、题库与题集模块
 │       ├── config/              # 安全及 Web 配置
-│       ├── controller/          # REST 接口
-│       ├── entity/              # 实体、DTO、VO 请求和响应对象
-│       ├── exception/           # 业务语义异常（404 / 409）
+│       ├── contracts/           # 跨模块事件契约
+│       ├── controller/          # 尚未迁移的 REST 接口
+│       ├── course/              # 课程、章节、学习进度与奖励模块
+│       ├── discussion/          # 讨论区文章与评论模块
+│       ├── entity/              # 旧分层实体、DTO、VO
+│       ├── exception/           # 业务语义异常（404 / 409 / 503）
 │       ├── filter/              # CORS、JWT 等过滤器
-│       ├── mapper/              # MyBatis-Plus Mapper
+│       ├── group/               # 小组内部事件（小组主体仍在旧分层）
+│       ├── identity/            # 账号、认证与资料模块
+│       ├── incentive/           # 签到与积分模块
+│       ├── mapper/              # 旧分层 MyBatis-Plus Mapper
 │       ├── notification/        # 站内通知模块及公开发送接口
+│       ├── resource/            # 学习资源与访问流水模块
 │       ├── security/            # 密码策略、密码生成等安全组件
-│       ├── service/             # 业务逻辑
+│       ├── service/             # 旧分层业务逻辑
 │       └── utils/               # JWT 等工具类
 ├── learning-program-frontend/   # Vue 前端
 │   ├── src/components/          # 复用组件
-│   ├── src/features/notification/ # 通知页、请求与未读提示
+│   ├── src/features/            # 按业务组织的前端模块（notification、course、resource、discussion）
 │   ├── src/i18n/                # i18n 配置和语言包
 │   ├── src/net/                 # Axios 请求及认证状态处理
 │   ├── src/router/              # 前端路由和路由守卫
@@ -148,7 +157,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 - [数据库说明](./docs/DATABASE.md)：表结构、表间关系、积分与级联删除约定和建表脚本。
 - [接口文档](./docs/API.md)：认证、个人资料、课程、测试、讨论、排行榜、通知、资源和管理员接口。
 - [后端维护指南](./docs/BACKEND.md)：后端分层、认证上下文、小组任务结算及扩展和测试约定。
-- [模块化方案](./docs/MODULARIZATION.md) 说明业务边界、数据归属、通知试点与分批验收计划。
+- [模块化方案](./docs/MODULARIZATION.md) 说明业务边界、数据归属、已迁移模块与分批验收计划。
 - [部署文档](./docs/DEPLOYMENT.md)：前端构建产物托管与 Nginx 反向代理配置。
 - [后端类图](./docs/CLASS_DIAGRAM.puml)：controller / service / mapper / entity 分层与领域实体关系（[渲染 PNG](./docs/CLASS_DIAGRAM.png)）。
 - [第三方组件许可声明](./THIRD_PARTY_NOTICES.md)：前后端依赖许可证清单、需特别注意的条款与分发核对清单。

@@ -12,20 +12,23 @@
 
 | 包 | 职责 |
 | --- | --- |
-| `notification` | 站内通知模块。其他业务只引用 `api`，HTTP 接口和响应在 `web`，服务和持久化在 `internal`。 |
-| `controller` | REST 路由、请求/响应编排；不承载跨实体业务流程。 |
-| `service`、`service.impl` | 业务接口与实现；事务边界及业务规则通常在这里。 |
-| `mapper` | MyBatis-Plus 数据访问接口。 |
-| `entity.dto` | 与持久化数据对应的领域/数据对象。 |
-| `entity.vo.request`、`entity.vo.response` | API 请求和响应模型，避免直接暴露持久化对象。 |
+| `notification` | 站内通知模块。公开入口 `api.NotificationWriter`。 |
+| `identity` | 注册、登录、二次验证、资料、头像和账号管理。公开入口 `api.AccountDirectory`、`api.AccountRecipients`。 |
+| `incentive` | 签到与积分总账。公开入口 `api.AccountPointsService`。 |
+| `assessment` | 词库、词典、测试记录、题库和题集。公开入口 `api.QuestionSetCatalog`、`api.AssessmentQuery`、`api.QuestionValidator`。 |
+| `course` | 课程、章节、学习进度、完成奖励和题集绑定。公开入口 `api.CourseCatalog`、`api.CourseProgressQuery`。 |
+| `resource` | 学习资源、可见性、上传下载与访问流水。公开入口 `api.ResourceCatalog`、`api.ResourceAccessQuery`。 |
+| `discussion` | 讨论区文章与评论；评论后通知文章作者。暂无对外公开接口。 |
+| `admin` | 管理端用例编排（如群发通知），通过 `identity.api`、`notification.api` 组合，不持有 Mapper。 |
+| `contracts` | 跨模块事件契约，目前为 `LearningActivityRecorded`。 |
+| `controller`、`service`、`mapper`、`entity` | 尚未迁移的小组、排行与 AI 等旧分层；新能力优先放进对应业务模块。 |
 | `config`、`filter` | Spring、安全、Web 配置和请求过滤器。 |
-| `event` | 事务提交后的跨领域通知。 |
 | `exception` | 带有明确业务语义的异常类型。 |
 | `mail`、`storage` | 邮件投递和学习资源文件存储适配。 |
 | `security`、`ratelimit`、`audit`、`monitor` | 密码策略、限流、审计和性能监控等横切能力。 |
 | `utils` | JWT 等通用工具。 |
 
-一般请求沿着 `controller → service → mapper` 完成。控制器通过请求/响应 VO 与客户端交互；业务校验和事务放在服务层；Mapper 负责持久化查询。新增接口时应沿用相邻功能的分层与异常处理方式，并同步维护 [API 文档](./API.md)。
+已迁移模块内部统一分为 `api`（跨模块公开接口，只含小接口、ID 和不可变结果）、`web`（控制器及独立请求/响应模型）、`internal`（服务、规则与领域对象）和 `internal/persistence`（实体与 Mapper）；模块外只能引用 `api`，由 [`ModuleArchitectureTest`](../learning-program-backend/src/test/java/com/tick/ModuleArchitectureTest.java) 强制检查。旧分层代码仍按 `controller → service → mapper` 工作，调用已迁移模块时必须经过其 `api`。新增接口时应沿用相邻功能的异常处理方式，并同步维护 [API 文档](./API.md)。
 
 ## 认证与统一响应
 
@@ -37,13 +40,34 @@
 
 ## 小组任务完成与结算
 
-学习记录、资源访问、测试等写入完成后，相关服务发布 `GroupLearningActivityEvent`；任务发布会发布 `GroupTaskPublishedEvent`。[`GroupLearningActivityListener`](../learning-program-backend/src/main/java/com/tick/event/GroupLearningActivityListener.java) 只在原业务事务提交后处理这些事件，因此失败或回滚的写入不会产生积分结算副作用，普通查询也不会触发奖励。
+学习记录、资源访问、测试等写入完成后，相关服务发布 `contracts.LearningActivityRecorded`；任务发布会发布 `group.internal.event.GroupTaskPublishedEvent`。[`GroupLearningActivityListener`](../learning-program-backend/src/main/java/com/tick/group/internal/event/GroupLearningActivityListener.java) 只在原业务事务提交后处理这些事件，因此失败或回滚的写入不会产生积分结算副作用，普通查询也不会触发奖励。
 
-结算由 [`GroupTaskSettlementService`](../learning-program-backend/src/main/java/com/tick/service/impl/GroupTaskSettlementService.java) 在独立事务中完成。[`GroupTaskCompletionService`](../learning-program-backend/src/main/java/com/tick/service/impl/GroupTaskCompletionService.java) 批量加载任务项及学习流水，再按任务项类型分发到 `GroupTaskItemJudge`。所有任务项完成后，结算服务先插入完成台账，再发积分和通知；台账上的唯一键是防止重复奖励的幂等保障。修改此流程时，应保留“提交后执行”和“台账写入成功后才发奖励”的顺序。
+结算由 [`GroupTaskSettlementService`](../learning-program-backend/src/main/java/com/tick/service/impl/GroupTaskSettlementService.java) 在独立事务中完成。[`GroupTaskCompletionService`](../learning-program-backend/src/main/java/com/tick/service/impl/GroupTaskCompletionService.java) 批量加载任务项及学习流水，再按任务项类型分发到 `GroupTaskItemJudge`。绑定项的存在性与标题来自 `assessment.api.QuestionSetCatalog`、`course.api.CourseCatalog`、`resource.api.ResourceCatalog`；单词与题集测试的原始成绩通过 `assessment.api.AssessmentQuery` 批量读取，课程章节覆盖通过 `course.api.CourseProgressQuery` 读取，资源最近访问时间通过 `resource.api.ResourceAccessQuery` 读取，达标与否仍由小组判定。所有任务项完成后，结算服务先插入完成台账，再发积分和通知；台账上的唯一键是防止重复奖励的幂等保障。修改此流程时，应保留“提交后执行”和“台账写入成功后才发奖励”的顺序。
 
 ## 站内通知
 
-发送方通过 [NotificationWriter](../learning-program-backend/src/main/java/com/tick/notification/api/NotificationWriter.java) 的 `send` 或 `sendBatch` 传入收件人 ID 和 `NotificationMessage`。发送方决定文案、链接和类型，通知模块设置未读状态及创建时间。管理员群发的收件人筛选仍由 `AdminServiceImpl` 负责。写入失败会抛出异常，小组结算中的通知与积分、完成台账共用同一事务。完整验证步骤见[模块化方案](./MODULARIZATION.md)。
+发送方通过 [NotificationWriter](../learning-program-backend/src/main/java/com/tick/notification/api/NotificationWriter.java) 的 `send` 或 `sendBatch` 传入收件人 ID 和 `NotificationMessage`。发送方决定文案、链接和类型，通知模块设置未读状态及创建时间。管理员群发的收件人筛选由 [`AdminNotificationService`](../learning-program-backend/src/main/java/com/tick/admin/internal/AdminNotificationService.java) 经 `identity.api.AccountRecipients` 完成，再调用 `NotificationWriter.sendBatch` 写入。写入失败会抛出异常，小组结算中的通知与积分、完成台账共用同一事务。完整验证步骤见[模块化方案](./MODULARIZATION.md)。
+
+## 题库与测试
+
+`assessment` 模块负责词库、词典、测试记录、题库与题集，HTTP 路由与原路径保持一致。其他模块只通过以下公开接口使用它：
+
+- `QuestionSetCatalog`：按 ID 集合批量返回题集摘要与题量；课程保存校验、课程详情和小组任务发布已接入。
+- `AssessmentQuery`：按成员集合、词表/题集集合与时间下界批量返回单词测试或题集知识测试的原始成绩，由小组按各自任务的发布时间与及格分判定。
+- `QuestionValidator`：解析题型编码并校验、规范化题目内容 JSON；管理端 AI 出题草稿复用同一套题型规则。
+
+管理端 AI 编排暂时仍在旧包 `service.impl.AdminAiServiceImpl`，通过 `QuestionValidator` 接入题库规则。
+
+## 课程、资源与讨论
+
+`course`、`resource`、`discussion` 三个模块已按业务迁入独立包，HTTP 路由与原路径、响应字段保持一致。跨模块只通过以下公开接口使用：
+
+- `CourseCatalog`：按 ID 集合批量返回课程标题，供小组发布任务校验与命名。
+- `CourseProgressQuery.coverage`：按成员集合与课程集合返回章节总数、已学章节数和最近学习时间；仅返回有学习进度的成员课程组合，空集合不查库。
+- `ResourceCatalog`：按 ID 集合批量返回资源标题，供小组发布任务校验与命名。
+- `ResourceAccessQuery.latest`：按成员集合、资源集合与可选时间下界返回每人每资源的最后访问时间；空集合不查库。
+
+课程服务通过 `assessment.api.QuestionSetCatalog` 校验题集并展示题量与绑定顺序，通过 `incentive.api.AccountPointsService` 在首次完成课程时发奖；资源服务通过 `identity.api.AccountDirectory` 解析上传人昵称；讨论模块通过 `identity.api.AccountDirectory` 与 `notification.api.NotificationWriter` 完成作者展示和评论通知。`ApiExceptionHandler` 仍位于旧包，属于待收尾的公共 Web 能力。
 
 ## 邮件与文件存储
 

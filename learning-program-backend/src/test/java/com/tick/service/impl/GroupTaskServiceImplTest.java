@@ -1,5 +1,7 @@
 package com.tick.service.impl;
 
+import com.tick.assessment.api.QuestionSetCatalog;
+import com.tick.course.api.CourseCatalog;
 import com.tick.entity.dto.GroupTaskItem;
 import com.tick.entity.dto.GroupTaskProgress;
 import com.tick.entity.dto.StudyGroupMember;
@@ -9,11 +11,9 @@ import com.tick.entity.vo.request.GroupTaskItemCreateVO;
 import com.tick.entity.vo.response.GroupMessageVO;
 import com.tick.identity.api.AccountDirectory.DisplayAccount;
 import com.tick.identity.api.AccountDirectory;
-import com.tick.mapper.CourseMapper;
 import com.tick.mapper.GroupTaskItemMapper;
 import com.tick.mapper.GroupTaskProgressMapper;
-import com.tick.mapper.LearningResourceMapper;
-import com.tick.mapper.QuestionSetMapper;
+import com.tick.resource.api.ResourceCatalog;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.notification.api.NotificationWriter;
 import org.junit.jupiter.api.Test;
@@ -37,17 +37,17 @@ class GroupTaskServiceImplTest {
     private final StudyGroupMessageMapper messageMapper = mock(StudyGroupMessageMapper.class);
     private final GroupTaskItemMapper taskItemMapper = mock(GroupTaskItemMapper.class);
     private final GroupTaskProgressMapper taskProgressMapper = mock(GroupTaskProgressMapper.class);
-    private final CourseMapper courseMapper = mock(CourseMapper.class);
-    private final LearningResourceMapper resourceMapper = mock(LearningResourceMapper.class);
+    private final CourseCatalog courseCatalog = mock(CourseCatalog.class);
+    private final ResourceCatalog resourceCatalog = mock(ResourceCatalog.class);
     private final AccountDirectory accountDirectory = mock(AccountDirectory.class);
-    private final QuestionSetMapper questionSetMapper = mock(QuestionSetMapper.class);
+    private final QuestionSetCatalog questionSetCatalog = mock(QuestionSetCatalog.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final NotificationWriter notificationWriter = mock(NotificationWriter.class);
     private final GroupTaskCompletionService completionService = mock(GroupTaskCompletionService.class);
 
     private GroupTaskServiceImpl service() {
         return new GroupTaskServiceImpl(memberQuery, messageMapper, taskItemMapper, taskProgressMapper,
-                courseMapper, resourceMapper, questionSetMapper, accountDirectory, completionService,
+                courseCatalog, resourceCatalog, questionSetCatalog, accountDirectory, completionService,
                 eventPublisher, notificationWriter);
     }
 

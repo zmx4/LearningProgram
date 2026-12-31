@@ -14,6 +14,10 @@ public class ContractDatabase {
                 .setType(EmbeddedDatabaseType.H2).setScriptEncoding("UTF-8")
                 .addScript("classpath:notifications/schema.sql")
                 .addScript("classpath:notifications/recipients.sql")
-                .addScript("classpath:incentive/check-in.sql").build();
+                .addScript("classpath:incentive/check-in.sql")
+                .addScript("classpath:assessment/schema.sql")
+                .addScript("classpath:course/schema.sql")
+                .addScript("classpath:resource/schema.sql")
+                .addScript("classpath:discussion/schema.sql").build();
     }
 }
