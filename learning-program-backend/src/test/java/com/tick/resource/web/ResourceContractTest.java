@@ -43,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "learning.mail.queue.enabled=false",
+        "oss.enable=false",
         "learning.resources.upload-dir=target/test-resource-uploads"})
 @Import(ContractDatabase.class)
 @RecordApplicationEvents
@@ -56,6 +57,19 @@ class ResourceContractTest {
     @BeforeEach
     void setup(@Autowired WebApplicationContext context) {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    @Test
+    void listsKeepResourcesWithoutAnUploaderAlongsideNamedUploads(@Autowired JdbcTemplate jdbc) throws Exception {
+        jdbc.update("UPDATE db_learning_resource SET account_id = NULL, visible = TRUE WHERE id = 2");
+        for (String url : new String[]{"/api/resources", "/api/admin/resources"}) {
+            mvc.perform(get(url).requestAttr("id", 9).with(user("teacher9").roles("admin")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
+                    .andExpect(jsonPath("$.data[0].id").value(2))
+                    .andExpect(jsonPath("$.data[0].uploaderName").isEmpty())
+                    .andExpect(jsonPath("$.data[1].id").value(1))
+                    .andExpect(jsonPath("$.data[1].uploaderName").value("teacher9"));
+        }
     }
 
     @Test

@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | `learning-program-backend` | `.\mvnw.cmd clean test` | 通知试点后 188 项；`assessment` 迁移后 223 项；本轮 B 批迁移后 247 项全部通过。可单跑 `-Dtest=CourseContractTest`、`-Dtest=ResourceContractTest`、`-Dtest=DiscussionContractTest`、`-Dtest=GroupTaskCompletionServiceTest`、`-Dtest=ModuleArchitectureTest` |
 | `learning-program-frontend` | `pnpm run test:modules` | Vue、TS 跨模块导入检查通过，覆盖别名、相对路径、重导出和字面量动态导入 |
+| `learning-program-frontend` | `pnpm run test:notifications` | 验证已读与轮询交错返回、并发已读和过期响应处理 |
 | `learning-program-frontend` | `pnpm run build` | 类型检查和生产构建通过 |
 | `learning-program-frontend` | `pnpm run test:ssr` | 重新构建 SSR 后，首页、通知、小组详情、讨论详情、排行榜和管理端通知这 6 条路由均通过 |
 | 独立 Tauri 仓库的 `learning-app` | `pnpm run build` | 前端构建通过，Vite 提示存在超过 500 kB 的分块 |
@@ -98,7 +99,7 @@ com.tick/
 
 `assessment.api.AssessmentQuery` 已提供 `wordAttempts` 与 `questionSetAttempts`：入参为成员 ID 集、词表来源集或题集 ID 集以及可选时间下界，返回 `Attempt(accountId, source, questionSetId, score, createdAt)` 原始记录；空集合不查库。`course.api.CourseProgressQuery.coverage` 返回 `Coverage(accountId, courseId, totalChapters, studiedChapters, lastStudiedAt)`，仅包含有学习进度的成员课程组合；`resource.api.ResourceAccessQuery.latest` 返回 `Access(accountId, resourceId, accessedAt)`，支持可选时间下界；二者空集合均不查库。`GroupTaskCompletionService` 已全部改为调用这些公开接口，不再读取课程或资源的持久化表。
 
-发布任务时，课程与资源标题分别通过 `course.api.CourseCatalog` 与 `resource.api.ResourceCatalog` 批量获取，`GroupTaskServiceImpl` 不再直接查询对应 Mapper。
+发布任务时，`GroupTaskServiceImpl` 按类型去重 ID，通过 `CourseCatalog.findByIds`、`ResourceCatalog.findByIds` 和 `QuestionSetCatalog.titlesByIds` 分别批量查询。每类最多查一次，保留原始任务项顺序和各自的及格分。
 
 ### 事务和事件
 
@@ -140,5 +141,5 @@ Tauri 保留 `src/net/index.ts` 中的原生调用、代理和本地登录态处
 
 - 后端建议用 ArchUnit 检查已迁移模块只能经 `api` 被访问、业务依赖无环、公开签名不含持久化类型。旧包可以调用新 API。过渡期确有反向依赖时，记录具体调用类、目标和清理批次，逐批减少。Web 用导入检查限制跨模块深层引用，包含别名、相对路径和动态导入。
 - 在后端目录执行 `.\mvnw.cmd test`。优先复用 `NotificationServiceImplTest`、`GroupTaskItemJudgeTest`、`GroupTaskSettlementServiceTest`、`LeaderboardServiceImplTest` 及授权测试。另用隔离 MySQL 验证唯一键并发、事务回滚和榜单 SQL，记录迁移前后的查询次数。
-- 在 Web 目录执行 `pnpm run test:modules`、`pnpm run build` 和 `pnpm run test:ssr`。在 Tauri 的 `learning-app` 目录执行 `pnpm run build`。构建之外，用组长和成员账号走通发布、学习、结算、排行和通知，再用非成员核对访问限制。桌面端另测原生网络和会话恢复。
+- 在 Web 目录执行 `pnpm run test:modules`、`pnpm run test:notifications`、`pnpm run build` 和 `pnpm run test:ssr`。在 Tauri 的 `learning-app` 目录执行 `pnpm run build`。构建之外，用组长和成员账号走通发布、学习、结算、排行和通知，再用非成员核对访问限制。桌面端另测原生网络和会话恢复。
 - 每次合并限定一个可回退步骤，先加接口再切调用，最后删除旧实现。出现响应差异、重复奖励、权限变化或批量查询退化时暂停下一批，按依赖逆序回退对应变更。整个方案不要求数据迁移或双写。

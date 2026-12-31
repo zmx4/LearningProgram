@@ -17,9 +17,12 @@ import com.tick.resource.api.ResourceCatalog;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.notification.api.NotificationWriter;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,7 +32,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class GroupTaskServiceImplTest {
@@ -106,6 +111,38 @@ class GroupTaskServiceImplTest {
         assertNotNull(result);
         assertEquals("本周学习任务", result.getTitle());
         verify(taskItemMapper).insert(any(GroupTaskItem.class));
+    }
+
+    @Test
+    void publishBatchesLookupsAndKeepsOriginalItemOrder() {
+        when(memberQuery.membership(10, 1)).thenReturn(member(1, StudyGroupMember.ROLE_OWNER));
+        when(questionSetCatalog.titlesByIds(Set.of(2, 3))).thenReturn(Map.of(2, "基础", 3, "进阶"));
+        when(courseCatalog.findByIds(Set.of(2))).thenReturn(Map.of(2, new CourseCatalog.Summary(2, "课程")));
+        when(resourceCatalog.findByIds(Set.of(2))).thenReturn(Map.of(2, new ResourceCatalog.Summary(2, "资料")));
+        GroupTaskCreateVO vo = new GroupTaskCreateVO();
+        vo.setTitle("复习");
+        vo.setContent("本周任务");
+        vo.setItems(List.of(binding(" question_set ", 2, 60), binding("course", 2, null),
+                binding("question_set", 3, 70), binding("resource", 2, null), binding("question_set", 2, 90)));
+
+        service().postTask(1, 10, vo);
+
+        verify(questionSetCatalog).titlesByIds(Set.of(2, 3));
+        verify(courseCatalog).findByIds(Set.of(2));
+        verify(resourceCatalog).findByIds(Set.of(2));
+        verifyNoMoreInteractions(questionSetCatalog, courseCatalog, resourceCatalog);
+        ArgumentCaptor<GroupTaskItem> saved = ArgumentCaptor.forClass(GroupTaskItem.class);
+        verify(taskItemMapper, times(5)).insert(saved.capture());
+        assertEquals(List.of("基础（≥60分）", "课程", "进阶（≥70分）", "资料", "基础（≥90分）"),
+                saved.getAllValues().stream().map(GroupTaskItem::getTitle).toList());
+    }
+
+    private GroupTaskItemCreateVO binding(String type, int id, Integer passScore) {
+        GroupTaskItemCreateVO item = new GroupTaskItemCreateVO();
+        item.setType(type);
+        item.setRefId(id);
+        item.setPassScore(passScore);
+        return item;
     }
 
     @Test

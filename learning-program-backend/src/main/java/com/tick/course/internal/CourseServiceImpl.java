@@ -184,7 +184,7 @@ public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course>
 
         List<Integer> setIds = vo.getQuestionSetIds() == null ? List.of()
                 : List.copyOf(new LinkedHashSet<>(vo.getQuestionSetIds()));
-        if (!setIds.isEmpty() && questionSetCatalog.findByIds(setIds).size() != setIds.size()) {
+        if (!setIds.isEmpty() && questionSetCatalog.titlesByIds(setIds).size() != setIds.size()) {
             throw new IllegalArgumentException("课程中包含不存在的题集");
         }
 

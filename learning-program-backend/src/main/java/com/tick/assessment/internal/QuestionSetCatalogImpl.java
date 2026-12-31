@@ -30,13 +30,26 @@ public class QuestionSetCatalogImpl implements QuestionSetCatalog {
         this.itemMapper = itemMapper;
     }
 
+    private static Set<Integer> uniqueIds(Collection<Integer> ids) {
+        return ids == null ? Set.of() : ids.stream().filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     @Override
-    public Map<Integer, Summary> findByIds(Collection<Integer> ids) {
-        if (ids == null || ids.isEmpty()) {
+    public Map<Integer, String> titlesByIds(Collection<Integer> ids) {
+        Set<Integer> unique = uniqueIds(ids);
+        if (unique.isEmpty()) {
             return Map.of();
         }
-        Set<Integer> unique = ids.stream().filter(Objects::nonNull)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        return questionSetMapper.selectList(new LambdaQueryWrapper<QuestionSet>()
+                        .select(QuestionSet::getId, QuestionSet::getTitle)
+                        .in(QuestionSet::getId, unique))
+                .stream().collect(Collectors.toUnmodifiableMap(QuestionSet::getId, QuestionSet::getTitle));
+    }
+
+    @Override
+    public Map<Integer, Summary> findByIds(Collection<Integer> ids) {
+        Set<Integer> unique = uniqueIds(ids);
         if (unique.isEmpty()) {
             return Map.of();
         }

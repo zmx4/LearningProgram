@@ -8,7 +8,7 @@ import type { NotificationItem } from '../types'
 import { useI18n } from 'vue-i18n'
 
 const notifications = ref<NotificationItem[]>([])
-const { unreadCount, setUnreadCount } = useUnreadCount()
+const { unreadCount, setUnreadCount, beginRead } = useUnreadCount()
 const loading = ref(true)
 const router = useRouter()
 const { t } = useI18n()
@@ -26,10 +26,11 @@ function loadNotifications() {
 
 function markRead(notification: NotificationItem) {
   if (notification.read) return
+  const confirmRead = beginRead()
   markNotificationRead(notification.id, () => {
     if (notification.read) return
     notification.read = true
-    setUnreadCount(Math.max(0, unreadCount.value - 1))
+    confirmRead()
   })
 }
 

@@ -32,6 +32,7 @@ class QuestionSetCatalogImplTest {
 
     @BeforeAll
     static void initTableInfo() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), QuestionSet.class);
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), QuestionSetItem.class);
     }
 
@@ -41,7 +42,20 @@ class QuestionSetCatalogImplTest {
         assertTrue(catalog.findByIds(List.of()).isEmpty());
         assertTrue(catalog.findByIds(java.util.Arrays.asList((Integer) null)).isEmpty());
         assertTrue(catalog.findById(null) == null);
+        assertTrue(catalog.titlesByIds(null).isEmpty());
+        assertTrue(catalog.titlesByIds(List.of()).isEmpty());
+        assertTrue(catalog.titlesByIds(java.util.Arrays.asList((Integer) null)).isEmpty());
         verifyNoInteractions(questionSetMapper, itemMapper);
+    }
+
+    @Test
+    void bindingTitlesSkipQuestionItems() {
+        when(questionSetMapper.selectList(any())).thenReturn(List.of(
+                new QuestionSet(1, "第一章练习", null, null), new QuestionSet(2, "复习", null, null)));
+
+        assertEquals(Map.of(1, "第一章练习", 2, "复习"), catalog.titlesByIds(List.of(1, 2, 1, 99)));
+        verify(questionSetMapper).selectList(any());
+        verifyNoInteractions(itemMapper);
     }
 
     @Test

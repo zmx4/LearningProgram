@@ -52,7 +52,7 @@
 
 `assessment` 模块负责词库、词典、测试记录、题库与题集，HTTP 路由与原路径保持一致。其他模块只通过以下公开接口使用它：
 
-- `QuestionSetCatalog`：按 ID 集合批量返回题集摘要与题量；课程保存校验、课程详情和小组任务发布已接入。
+- 课程保存与小组任务发布使用 `QuestionSetCatalog.titlesByIds` 批量查询题集 ID 和标题。课程详情使用 `findByIds` 获取包含题量的摘要。
 - `AssessmentQuery`：按成员集合、词表/题集集合与时间下界批量返回单词测试或题集知识测试的原始成绩，由小组按各自任务的发布时间与及格分判定。
 - `QuestionValidator`：解析题型编码并校验、规范化题目内容 JSON；管理端 AI 出题草稿复用同一套题型规则。
 

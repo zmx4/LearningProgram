@@ -233,7 +233,8 @@ public class LearningResourceServiceImpl extends ServiceImpl<LearningResourceMap
     private List<ResourceVO> toVOList(List<LearningResource> resources) {
         Map<Integer, String> uploaderNames = uploaderNames(resources);
         return resources.stream()
-                .map(resource -> toVO(resource, uploaderNames.get(resource.getAccountId())))
+                .map(resource -> toVO(resource, resource.getAccountId() == null
+                        ? null : uploaderNames.get(resource.getAccountId())))
                 .toList();
     }
 

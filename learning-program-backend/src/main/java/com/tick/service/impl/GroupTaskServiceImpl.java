@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -275,6 +276,20 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         }
     }
 
+    private static String itemType(GroupTaskItemCreateVO item) {
+        return item == null || item.getType() == null ? "" : item.getType().trim();
+    }
+
+    private static Set<Integer> referenceIds(List<GroupTaskItemCreateVO> items, String type) {
+        Set<Integer> ids = new LinkedHashSet<>();
+        for (GroupTaskItemCreateVO item : items) {
+            if (type.equals(itemType(item)) && item.getRefId() != null) {
+                ids.add(item.getRefId());
+            }
+        }
+        return ids;
+    }
+
     /**
      * 发布任务时校验并构建绑定项：course/resource/question_set 取关联实体标题，
      * word_test 使用词表来源，member_visit/text 使用自定义标题。
@@ -286,9 +301,13 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         if (vos.size() > MAX_TASK_ITEMS) {
             throw new IllegalArgumentException("任务绑定项最多 " + MAX_TASK_ITEMS + " 个");
         }
+        // 仅查询时去重，按原始顺序逐项校验并保留同一题集的不同及格分。
+        var courses = courseCatalog.findByIds(referenceIds(vos, GroupTaskItem.TYPE_COURSE));
+        var resources = resourceCatalog.findByIds(referenceIds(vos, GroupTaskItem.TYPE_RESOURCE));
+        var setTitles = questionSetCatalog.titlesByIds(referenceIds(vos, GroupTaskItem.TYPE_QUESTION_SET));
         List<GroupTaskItem> items = new ArrayList<>();
         for (GroupTaskItemCreateVO itemVO : vos) {
-            String type = itemVO == null || itemVO.getType() == null ? "" : itemVO.getType().trim();
+            String type = itemType(itemVO);
             if (!ITEM_TYPES.contains(type)) {
                 throw new IllegalArgumentException("不支持的任务项类型");
             }
@@ -297,7 +316,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
             switch (type) {
                 case GroupTaskItem.TYPE_COURSE -> {
                     CourseCatalog.Summary course = itemVO.getRefId() == null ? null
-                            : courseCatalog.findById(itemVO.getRefId());
+                            : courses.get(itemVO.getRefId());
                     if (course == null) {
                         throw new IllegalArgumentException("绑定的课程不存在");
                     }
@@ -306,7 +325,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                 }
                 case GroupTaskItem.TYPE_RESOURCE -> {
                     ResourceCatalog.Summary resource = itemVO.getRefId() == null ? null
-                            : resourceCatalog.findById(itemVO.getRefId());
+                            : resources.get(itemVO.getRefId());
                     if (resource == null) {
                         throw new IllegalArgumentException("绑定的资源不存在");
                     }
@@ -326,16 +345,15 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                             : title);
                 }
                 case GroupTaskItem.TYPE_QUESTION_SET -> {
-                    QuestionSetCatalog.Summary set = itemVO.getRefId() == null ? null
-                            : questionSetCatalog.findById(itemVO.getRefId());
-                    if (set == null) {
+                    String setTitle = itemVO.getRefId() == null ? null : setTitles.get(itemVO.getRefId());
+                    if (setTitle == null) {
                         throw new IllegalArgumentException("绑定的题集不存在");
                     }
-                    item.setRefId(set.id());
+                    item.setRefId(itemVO.getRefId());
                     item.setPassScore(validatePassScore(itemVO.getPassScore()));
                     String title = itemVO.getTitle() == null ? "" : itemVO.getTitle().trim();
                     item.setTitle(title.isEmpty()
-                            ? set.title() + "（≥" + item.getPassScore() + "分）" : title);
+                            ? setTitle + "（≥" + item.getPassScore() + "分）" : title);
                 }
                 default -> {
                     String title = itemVO.getTitle() == null ? "" : itemVO.getTitle().trim();

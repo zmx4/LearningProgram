@@ -12,9 +12,10 @@ public interface QuestionSetCatalog {
     record Summary(Integer id, String title, String description, int questionCount) {
     }
 
-    /**
-     * 批量查询题集摘要。忽略空 ID、重复 ID 与不存在的题集，返回以题集 ID 为键的映射。
-     */
+    /** 仅查已有题集的 ID 和标题，供绑定校验与命名使用，不统计题量。 */
+    Map<Integer, String> titlesByIds(Collection<Integer> ids);
+
+    /** 批量查询含题量的题集摘要。忽略空 ID、重复 ID 与不存在的题集。 */
     Map<Integer, Summary> findByIds(Collection<Integer> ids);
 
     /**

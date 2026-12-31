@@ -1,37 +1,20 @@
-import { inject, onMounted, onUnmounted, provide, ref, type InjectionKey, type Ref } from 'vue'
+import { inject, onMounted, onUnmounted, provide, type InjectionKey } from 'vue'
 import { fetchUnreadCount } from '../api'
+import { createUnreadState } from '../unreadState'
 
-interface UnreadState {
-  unreadCount: Ref<number>
-  setUnreadCount: (count: number) => void
-}
-
-const unreadKey: InjectionKey<UnreadState> = Symbol('notificationUnread')
+const unreadKey: InjectionKey<ReturnType<typeof createUnreadState>> = Symbol('notificationUnread')
 
 /** 每个布局实例独立维护未读数，通知页读写同一份状态。 */
 export function useNotificationBadge(isLoggedIn: boolean) {
-  const unreadCount = ref(0)
+  const state = createUnreadState(fetchUnreadCount)
+  const { unreadCount, refresh } = state
   let timer: ReturnType<typeof setInterval> | undefined
-  let version = 0
-
-  function setUnreadCount(count: number) {
-    version++
-    unreadCount.value = count
-  }
-
-  function refresh() {
-    const request = ++version
-    fetchUnreadCount(({ count }) => {
-      // 列表或已读操作返回后，忽略此前发出的轮询响应。
-      if (request === version) setUnreadCount(count)
-    })
-  }
 
   function onVisibilityChange() {
     if (!document.hidden) refresh()
   }
 
-  provide(unreadKey, { unreadCount, setUnreadCount })
+  provide(unreadKey, state)
   onMounted(() => {
     if (!isLoggedIn) return
     refresh()
