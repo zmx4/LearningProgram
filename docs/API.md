@@ -342,17 +342,18 @@ GET /api/notifications
 Authorization: Bearer <token>
 ```
 
-响应数据包含 `items` 和 `unreadCount`。每条通知的结构：
+`data.items` 只包含当前账号的通知，按创建时间倒序排列。`data.unreadCount` 为其中未读的条数。空列表返回 `{"items":[],"unreadCount":0}`。以下是单条通知示例，另见[完整响应样例](../learning-program-backend/src/test/resources/notifications/list.json)。
 
 ```json
 {
   "id": 12,
+  "accountId": 7,
   "title": "你的文章有新评论",
   "content": "tick 评论了你的文章《如何学习 Java》：建议先看官方教程",
   "link": "/discussions/3",
   "type": "discussion",
   "read": false,
-  "createdAt": "2026-10-01T17:20:00"
+  "createdAt": "2026-10-01T17:20:00.000Z"
 }
 ```
 
@@ -379,12 +380,16 @@ POST /api/notifications/{id}/read
 Authorization: Bearer <token>
 ```
 
+成功返回 `{"code":200,"data":null,"message":"success"}`。通知不存在或不属于当前账号时，HTTP 状态仍为 200，响应为 `{"code":404,"data":null,"message":"通知不存在"}`。
+
 ### 标记全部通知已读
 
 ```http
 POST /api/notifications/read-all
 Authorization: Bearer <token>
 ```
+
+仅更新当前账号的未读通知。没有未读通知时重复调用也返回 `{"code":200,"data":null,"message":"success"}`。上述四个接口在未登录时均返回 HTTP 401 和业务码 401。
 
 ## 用户接口
 

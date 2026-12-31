@@ -7,7 +7,7 @@
 
 | 范围 | 组件数 | 数据来源 |
 | --- | --- | --- |
-| 后端 Java 依赖 | 187 个 Maven artifact（含 `test` scope） | `mvn dependency:tree` + 本地 `~/.m2/repository` 中各 POM 的 `<licenses>` 节点（未声明时向上查父 POM） |
+| 后端 Java 依赖 | 188 个 Maven artifact（含 `test` scope） | `mvn dependency:tree` + 本地 `~/.m2/repository` 中各 POM 的 `<licenses>` 节点（未声明时向上查父 POM） |
 | 前端 npm 依赖 | 333 个包（含 `devDependencies` 与传递依赖） | `node_modules/.pnpm/*/node_modules/*/package.json` 的 `license` 字段，版本以 `pnpm-lock.yaml` 为准 |
 
 几点说明：
@@ -68,7 +68,7 @@
 
 ## 4. 全量许可证概览（归一化）
 
-后端 187 个 artifact：绝大多数为 **Apache-2.0**（Spring Boot / Spring Framework / Tomcat / Jackson / fastjson2 / MyBatis-Plus 等）；其余为 MIT（SLF4J、Lettuce、Mockito、Lombok、java-jwt 等）、EPL-2.0（JUnit、Jakarta 组件，部分与 LGPL-2.1 / EDL-1.0 / GPL2 w/ CPE 构成多许可）、BSD-3-Clause（ASM、Hamcrest、googleauth）、MIT-0（reactive-streams），以及 1 个 GPL-2.0 + FOSS Exception（MySQL 驱动）和 1 个 `AL 2.0 / GPL v2 / MPL 2.0` 三许可（RabbitMQ `amqp-client`，本项目按其 Apache-2.0 选项使用）。
+后端 188 个 artifact：绝大多数为 **Apache-2.0**（Spring Boot / Spring Framework / Tomcat / Jackson / fastjson2 / MyBatis-Plus 等）；其余为 MIT（SLF4J、Lettuce、Mockito、Lombok、java-jwt 等）、EPL-2.0（JUnit、Jakarta 组件，部分与 LGPL-2.1 / EDL-1.0 / GPL2 w/ CPE 构成多许可）、BSD-3-Clause（ASM、Hamcrest、googleauth）、MIT-0（reactive-streams）、H2（MPL-2.0 / EPL-1.0，仅测试），以及 1 个 GPL-2.0 + FOSS Exception（MySQL 驱动）和 1 个 `AL 2.0 / GPL v2 / MPL 2.0` 三许可（RabbitMQ `amqp-client`，本项目按其 Apache-2.0 选项使用）。
 
 前端 333 个包：
 
@@ -197,7 +197,7 @@
 ### 5.2 后端 Maven artifact
 
 <details>
-<summary>展开后端依赖清单（共 187 项 / 21 类声明）</summary>
+<summary>展开后端依赖清单（共 188 项 / 22 类声明）</summary>
 
 **Apache License, Version 2.0 · 130 项**
 
@@ -295,6 +295,10 @@
 **MIT-0 · 1 项**
 
 `org.reactivestreams:reactive-streams@1.0.4`
+
+**MPL 2.0 / EPL 1.0 · 1 项**
+
+`com.h2database:h2@2.4.240`（仅用于测试内存数据库，不进入发布产物）
 
 **The BSD 3-Clause License · 1 项**
 

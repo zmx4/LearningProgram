@@ -1,0 +1,39 @@
+{
+  "code": 200,
+  "data": {
+    "items": [
+      {
+        "id": 13,
+        "accountId": 7,
+        "title": "发布了新任务",
+        "content": "完成第一章",
+        "link": "/groups/10",
+        "type": "group_task_published",
+        "read": false,
+        "createdAt": "2026-10-02T10:00:00.000Z"
+      },
+      {
+        "id": 12,
+        "accountId": 7,
+        "title": "系统消息",
+        "content": "欢迎加入",
+        "link": null,
+        "type": "system",
+        "read": true,
+        "createdAt": "2026-10-01T10:00:00.000Z"
+      },
+      {
+        "id": 15,
+        "accountId": 7,
+        "title": "通知",
+        "content": "开课提醒",
+        "link": null,
+        "type": "system",
+        "read": false,
+        "createdAt": "2026-09-30T10:00:00.000Z"
+      }
+    ],
+    "unreadCount": 2
+  },
+  "message": "success"
+}

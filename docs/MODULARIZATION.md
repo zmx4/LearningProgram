@@ -1,6 +1,19 @@
 # LearningProgram 模块化方案
 
-**状态为提案，基线为主仓库 `7a33b0b`。** 本文规划后端和 Web 的渐进迁移，Tauri 作为独立客户端参与兼容验证。下文的新包名、接口和检查规则均为拟议设计。
+**已完成迁移前的通知契约和 SSR 基线，尚未搬迁业务代码。** 架构分析基于主仓库 `7a33b0b`，下文的新包名、接口和依赖规则为拟议设计。Tauri 作为独立客户端参与兼容验证。
+
+### 迁移前后如何验证
+
+| 工作目录 | 命令 | 迁移前结果 |
+| --- | --- | --- |
+| `learning-program-backend` | `.\mvnw.cmd test` | 原有 176 项和新增 6 项均通过。单独验证通知可执行 `.\mvnw.cmd test -Dtest=NotificationContractTest` |
+| `learning-program-frontend` | `pnpm run build` | 类型检查和生产构建通过 |
+| `learning-program-frontend` | `pnpm run test:ssr` | 重新构建 SSR 后，首页、通知、小组详情、讨论详情、排行榜和管理端通知这 6 条路由均通过 |
+| 独立 Tauri 仓库的 `learning-app` | `pnpm run build` | 前端构建通过，Vite 提示存在超过 500 kB 的分块 |
+
+[通知契约测试](../learning-program-backend/src/test/java/com/tick/controller/NotificationContractTest.java)通过 MockMvc 调用四条真实路由，对列表严格比对[脱敏 JSON](../learning-program-backend/src/test/resources/notifications/list.json)。测试使用模拟登录身份、实际 Spring Security 规则和独立 H2 内存库，事务逐例回滚。测试省略 JWT 签发、Redis 限流和 MySQL 特有行为。迁移时保留样例，用它识别接口差异。
+
+[SSR 测试](../learning-program-frontend/tests/ssr-routes.test.mjs)检查目标页面是否参与渲染，以及客户端清单里的页面脚本和样式是否存在。目录迁移时保持页面文件名即可复用。登录后交互、浏览器水合、桌面原生会话和真实 MySQL 并发结算仍需在对应批次联调。
 
 ## 1. 决策与范围
 
@@ -98,7 +111,7 @@ Tauri 保留 `src/net/index.ts` 中的原生调用、代理和本地登录态处
 
 | 顺序 | 可单独合并的改动 | 完成标准 |
 | --- | --- | --- |
-| PR 1 | 为通知补充接口样例、序列化和授权测试，记录当前请求、响应和失败行为 | 两个 GET 和两个 POST 均有基线，列表保留 `items`、`unreadCount`、`read`，铃铛读 `count`，他人的通知无法标记已读 |
+| PR 1（已验证） | 为通知补充接口样例、序列化和授权测试，记录当前请求、响应和失败行为 | 两个 GET 和两个 POST 均有基线，列表保留 `items`、`unreadCount`、`read`，铃铛读 `count`，他人的通知无法标记已读 |
 | PR 2 | 新增 `NotificationWriter.send/sendBatch`，由现有服务实现。替换账号、讨论的 `save`、管理端的 `saveBatch` 和小组的 `create` | 外部调用方不再构造 `Notification`。欢迎、重置密码、评论、入组和任务通知的对象与链接不变。管理员按全部、角色、指定用户群发的 `sentCount` 一致 |
 | PR 3 | 移动通知 Controller、服务、Mapper、实体和测试。响应改用专用 DTO，加入首条包依赖测试 | 旧包无需转发实现，模块外只引用 `notification.api`。应用能启动，接口样例逐字段一致，结算异常不会留下部分奖励 |
 | PR 4 | Web 移动通知页、类型和请求，更新路由与铃铛调用，复核 Tauri | 路由 `/notifications` 和名称 `notifications` 不变，列表、已读、未读提示、点击跳转及 SSR 构建通过 |
