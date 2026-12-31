@@ -4,11 +4,11 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.tick.controller.AdminController;
 import com.tick.entity.RestBean;
-import com.tick.entity.dto.Account;
-import com.tick.service.AccountService;
-import com.tick.service.AdminService;
+import com.tick.identity.internal.AccountBatchService;
+import com.tick.identity.internal.AccountService;
+import com.tick.identity.internal.persistence.Account;
+import com.tick.identity.web.AccountAdminController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,7 +113,7 @@ class AuditAspectTest {
         when(accountService.getById(42)).thenReturn(account);
         when(account.getUsername()).thenReturn("target-user");
         when(accountService.resetPassword(42)).thenReturn("generated-password");
-        AdminController controller = new AdminController(accountService, mock(AdminService.class));
+        AccountAdminController controller = new AccountAdminController(accountService, mock(AccountBatchService.class));
 
         RestBean<Map<String, String>> response = proxy(controller).resetPassword(42, 7);
 

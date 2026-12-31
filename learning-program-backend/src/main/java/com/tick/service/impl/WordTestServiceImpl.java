@@ -1,9 +1,9 @@
 package com.tick.service.impl;
 
+import com.tick.contracts.LearningActivityRecorded;
 import com.tick.entity.dto.TestCategory;
 import com.tick.entity.dto.TestRecord;
 import com.tick.entity.dto.WordTestRecord;
-import com.tick.event.GroupLearningActivityEvent;
 import com.tick.service.WordTestService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -39,7 +39,7 @@ public class WordTestServiceImpl extends BaseTestService implements WordTestServ
                 vo.getDurationSeconds());
         record.setSource(vo.getSource());
         save(record);
-        eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
+        eventPublisher.publishEvent(new LearningActivityRecorded(accountId));
         return toWordRecord(record);
     }
 

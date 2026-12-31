@@ -1,20 +1,18 @@
 package com.tick.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import com.tick.entity.dto.Account;
+import com.tick.contracts.LearningActivityRecorded;
 import com.tick.entity.dto.LearningResource;
 import com.tick.entity.vo.response.ResourceVO;
-import com.tick.event.GroupLearningActivityEvent;
 import com.tick.entity.vo.response.StorageStatusVO;
-import com.tick.mapper.AccountMapper;
+import com.tick.identity.api.AccountDirectory;
 import com.tick.mapper.LearningResourceMapper;
 import com.tick.mapper.ResourceAccessLogMapper;
 import com.tick.service.LearningResourceService;
 import com.tick.storage.ResourceStorage;
 import com.tick.storage.ResourceStorageManager;
-import com.tick.storage.StoredFile;
 import com.tick.storage.StorageType;
+import com.tick.storage.StoredFile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -24,15 +22,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * 学习资源服务实现。
@@ -46,16 +40,16 @@ public class LearningResourceServiceImpl extends ServiceImpl<LearningResourceMap
     // 托管文件名的扩展名只保留字母数字，防止把路径分隔符等写进磁盘文件名 / 对象键
     private static final Pattern SAFE_EXTENSION = Pattern.compile("^[a-zA-Z0-9]{1,10}$");
 
-    private final AccountMapper accountMapper;
+    private final AccountDirectory accountDirectory;
     private final ResourceAccessLogMapper accessLogMapper;
     private final ResourceStorageManager storageManager;
     private final ApplicationEventPublisher eventPublisher;
 
-    public LearningResourceServiceImpl(AccountMapper accountMapper,
+    public LearningResourceServiceImpl(AccountDirectory accountDirectory,
                                        ResourceAccessLogMapper accessLogMapper,
                                        ResourceStorageManager storageManager,
                                        ApplicationEventPublisher eventPublisher) {
-        this.accountMapper = accountMapper;
+        this.accountDirectory = accountDirectory;
         this.accessLogMapper = accessLogMapper;
         this.storageManager = storageManager;
         this.eventPublisher = eventPublisher;
@@ -190,7 +184,7 @@ public class LearningResourceServiceImpl extends ServiceImpl<LearningResourceMap
             return;
         }
         accessLogMapper.upsertAccess(accountId, resourceId, LocalDateTime.now());
-        eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
+        eventPublisher.publishEvent(new LearningActivityRecorded(accountId));
     }
 
     /**
@@ -243,32 +237,8 @@ public class LearningResourceServiceImpl extends ServiceImpl<LearningResourceMap
                 .toList();
     }
 
-    /**
-     * 一次查出整批上传人，避免按条回查账号。
-     * <p>
-     * 只取 id/username，所以用 {@code selectMaps} 承接结果。{@link Account} 没有无参构造，
-     * MyBatis 对它只能走「构造器自动映射」，两列的结果集找不到匹配的构造器，
-     * 会抛 {@code No constructor found in com.tick.entity.dto.Account matching [Integer, String]}；
-     * 换成 Map 后结果集列直接按列名取值，不再受实体构造器约束。
-     */
     private Map<Integer, String> uploaderNames(List<LearningResource> resources) {
-        Set<Integer> accountIds = resources.stream().map(LearningResource::getAccountId)
-                .filter(Objects::nonNull).collect(Collectors.toSet());
-        if (accountIds.isEmpty()) {
-            return Map.of();
-        }
-        List<Map<String, Object>> rows = accountMapper.selectMaps(new LambdaQueryWrapper<Account>()
-                .select(Account::getId, Account::getUsername)
-                .in(Account::getId, accountIds));
-        Map<Integer, String> names = new HashMap<>(rows.size());
-        for (Map<String, Object> row : rows) {
-            Object id = row.get("id");
-            Object username = row.get("username");
-            if (id instanceof Number number) {
-                names.put(number.intValue(), username == null ? null : username.toString());
-            }
-        }
-        return names;
+        return accountDirectory.usernames(resources.stream().map(LearningResource::getAccountId).toList());
     }
 
     private ResourceVO toVO(LearningResource resource, String uploaderName) {

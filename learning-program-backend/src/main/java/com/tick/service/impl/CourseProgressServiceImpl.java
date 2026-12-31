@@ -2,6 +2,7 @@ package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.tick.contracts.LearningActivityRecorded;
 import com.tick.entity.dto.Course;
 import com.tick.entity.dto.CourseChapter;
 import com.tick.entity.dto.CourseProgress;
@@ -19,7 +20,7 @@ import com.tick.entity.vo.response.CourseProgressVO;
 import com.tick.entity.vo.response.CourseQuestionSetVO;
 import com.tick.entity.vo.response.CourseStudyProgressVO;
 import com.tick.entity.vo.response.CourseStudyResultVO;
-import com.tick.event.GroupLearningActivityEvent;
+import com.tick.incentive.api.AccountPointsService;
 import com.tick.mapper.CourseChapterMapper;
 import com.tick.mapper.CourseMapper;
 import com.tick.mapper.CourseProgressMapper;
@@ -29,7 +30,6 @@ import com.tick.mapper.CourseStudyLogMapper;
 import com.tick.mapper.QuestionSetItemMapper;
 import com.tick.mapper.QuestionSetMapper;
 import com.tick.monitor.Monitored;
-import com.tick.service.AccountPointsService;
 import com.tick.service.CourseProgressService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -244,7 +244,7 @@ public class CourseProgressServiceImpl extends ServiceImpl<CourseProgressMapper,
         Integer awardedPoints = STATUS_COMPLETED.equals(status)
                 ? awardCourseRewardOnce(accountId, course)
                 : null;
-        eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
+        eventPublisher.publishEvent(new LearningActivityRecorded(accountId));
         return new CourseStudyResultVO(studied, chapterCount, status, awardedPoints);
     }
 

@@ -2,7 +2,7 @@ package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import com.tick.entity.dto.Account;
+import com.tick.contracts.LearningActivityRecorded;
 import com.tick.entity.dto.GroupMemberVisit;
 import com.tick.entity.dto.StudyGroup;
 import com.tick.entity.dto.StudyGroupJoinRequest;
@@ -19,8 +19,8 @@ import com.tick.entity.vo.response.GroupMessageVO;
 import com.tick.entity.vo.response.PublicGroupVO;
 import com.tick.entity.vo.response.StudyGroupDetailVO;
 import com.tick.entity.vo.response.StudyGroupVO;
-import com.tick.event.GroupLearningActivityEvent;
 import com.tick.exception.NotFoundException;
+import com.tick.identity.api.AccountDirectory.DisplayAccount;
 import com.tick.mapper.GroupMemberVisitMapper;
 import com.tick.mapper.StudyGroupJoinRequestMapper;
 import com.tick.mapper.StudyGroupMapper;
@@ -292,16 +292,16 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                         .eq(StudyGroupJoinRequest::getGroupId, groupId)
                         .eq(StudyGroupJoinRequest::getStatus, StudyGroupJoinRequest.STATUS_PENDING)
                         .orderByAsc(StudyGroupJoinRequest::getCreatedAt));
-        Map<Integer, Account> accounts = memberQuery.accounts(
+        Map<Integer, DisplayAccount> accounts = memberQuery.accounts(
                 requests.stream().map(StudyGroupJoinRequest::getAccountId).toList());
         return requests.stream()
                 .map(request -> {
-                    Account account = accounts.get(request.getAccountId());
+                    DisplayAccount account = accounts.get(request.getAccountId());
                     return new GroupJoinRequestVO(
                             request.getId(),
                             request.getAccountId(),
-                            account == null ? null : account.getUsername(),
-                            memberQuery.avatar(account),
+                            account == null ? null : account.username(),
+                            account == null ? null : account.avatar(),
                             request.getCreatedAt());
                 })
                 .toList();
@@ -357,24 +357,24 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
         }
         // 记录本次访问，供 member_visit 类型任务项判定"任务发布后组员已访问小组"
         recordVisit(groupId, accountId);
-        eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
+        eventPublisher.publishEvent(new LearningActivityRecorded(accountId));
         List<StudyGroupMember> members = memberQuery.membersOf(groupId);
-        Map<Integer, Account> accounts = memberQuery.accounts(
+        Map<Integer, DisplayAccount> accounts = memberQuery.accounts(
                 members.stream().map(StudyGroupMember::getAccountId).toList());
         List<GroupMemberVO> memberVOs = members.stream()
                 .map(member -> {
-                    Account account = accounts.get(member.getAccountId());
+                    DisplayAccount account = accounts.get(member.getAccountId());
                     return new GroupMemberVO(
                             member.getAccountId(),
-                            account == null ? null : account.getUsername(),
+                            account == null ? null : account.username(),
                             member.getRole(),
                             member.getJoinedAt(),
-                            memberQuery.avatar(account));
+                            account == null ? null : account.avatar());
                 })
                 .toList();
-        Account owner = accounts.get(group.getOwnerId());
+        DisplayAccount owner = accounts.get(group.getOwnerId());
         StudyGroupVO groupVO = toVO(group, self.getRole(),
-                owner == null ? null : owner.getUsername(), members.size());
+                owner == null ? null : owner.username(), members.size());
         return new StudyGroupDetailVO(groupVO, memberVOs);
     }
 
@@ -389,7 +389,7 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                         .orderByDesc(StudyGroupMessage::getId)
                         .last("LIMIT " + MESSAGE_LIMIT));
         Collections.reverse(recent);
-        Map<Integer, Account> accounts = memberQuery.accounts(
+        Map<Integer, DisplayAccount> accounts = memberQuery.accounts(
                 recent.stream().map(StudyGroupMessage::getAccountId).toList());
         Map<Integer, String> roles = memberQuery.memberRoles(groupId);
         return recent.stream()
@@ -528,16 +528,16 @@ public class StudyGroupServiceImpl extends ServiceImpl<StudyGroupMapper, StudyGr
                 group.getCreatedAt());
     }
 
-    private GroupMessageVO toMessageVO(StudyGroupMessage message, Account account, String role) {
+    private GroupMessageVO toMessageVO(StudyGroupMessage message, DisplayAccount account, String role) {
         return new GroupMessageVO(
                 message.getId(),
                 message.getAccountId(),
-                account == null ? null : account.getUsername(),
+                account == null ? null : account.username(),
                 role,
                 message.getType(),
                 message.getTitle(),
                 message.getContent(),
                 message.getCreatedAt(),
-                memberQuery.avatar(account));
+                account == null ? null : account.avatar());
     }
 }

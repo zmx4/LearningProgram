@@ -1,14 +1,13 @@
 package com.tick.security;
 
-import com.tick.controller.AdminController;
 import com.tick.entity.RestBean;
-import com.tick.entity.dto.Account;
-import com.tick.entity.vo.request.AdminBatchCreateVO;
-import com.tick.entity.vo.response.BatchCreateResultVO;
-import com.tick.notification.api.NotificationWriter;
-import com.tick.service.AccountService;
-import com.tick.service.AdminService;
-import com.tick.service.impl.AdminServiceImpl;
+import com.tick.identity.internal.AccountBatchService;
+import com.tick.identity.internal.AccountBatchServiceImpl;
+import com.tick.identity.internal.AccountService;
+import com.tick.identity.internal.persistence.Account;
+import com.tick.identity.web.AccountAdminController;
+import com.tick.identity.web.request.AdminBatchCreateVO;
+import com.tick.identity.web.response.BatchCreateResultVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
@@ -37,10 +36,10 @@ import static org.mockito.Mockito.when;
 class MethodAuthorizationTest {
 
     @Autowired
-    private AdminController adminController;
+    private AccountAdminController accountAdminController;
 
     @Autowired
-    private AdminService adminService;
+    private AccountBatchService batchService;
 
     @Autowired
     private AccountService accountService;
@@ -58,7 +57,7 @@ class MethodAuthorizationTest {
         when(accountService.getById(42)).thenReturn(account);
         when(accountService.resetPassword(42)).thenReturn("generated-password");
 
-        RestBean<Map<String, String>> response = adminController.resetPassword(42, 7);
+        RestBean<Map<String, String>> response = accountAdminController.resetPassword(42, 7);
 
         assertEquals(200, response.code());
         verify(accountService).resetPassword(42);
@@ -67,7 +66,7 @@ class MethodAuthorizationTest {
     @Test
     @WithMockUser(roles = "user")
     void ordinaryUserCannotInvokeProtectedControllerMethods() {
-        assertThrows(AccessDeniedException.class, () -> adminController.resetPassword(42, 2));
+        assertThrows(AccessDeniedException.class, () -> accountAdminController.resetPassword(42, 2));
 
         verifyNoInteractions(accountService);
     }
@@ -75,7 +74,7 @@ class MethodAuthorizationTest {
     @Test
     @WithAnonymousUser
     void anonymousUserCannotInvokeProtectedControllerMethods() {
-        assertThrows(AccessDeniedException.class, () -> adminController.resetPassword(42, null));
+        assertThrows(AccessDeniedException.class, () -> accountAdminController.resetPassword(42, null));
 
         verifyNoInteractions(accountService);
     }
@@ -83,25 +82,25 @@ class MethodAuthorizationTest {
     @Test
     @WithMockUser(roles = "admin")
     void administratorCanInvokeProtectedServiceMethods() {
-        BatchCreateResultVO response = adminService.createAccounts(new AdminBatchCreateVO(List.of()));
+        BatchCreateResultVO response = batchService.createAccounts(new AdminBatchCreateVO(List.of()));
 
         assertEquals(0, response.createdCount());
-        assertTrue(AopUtils.isAopProxy(adminService));
+        assertTrue(AopUtils.isAopProxy(batchService));
     }
 
     @Test
     @WithMockUser(roles = "user")
     void ordinaryUserCannotInvokeProtectedServiceMethods() {
         assertThrows(AccessDeniedException.class,
-                () -> adminService.createAccounts(new AdminBatchCreateVO(List.of())));
+                () -> batchService.createAccounts(new AdminBatchCreateVO(List.of())));
 
         verifyNoInteractions(accountService);
     }
 
     @Test
     void methodSecurityCreatesControllerAndServiceProxies() {
-        assertTrue(AopUtils.isAopProxy(adminController));
-        assertTrue(AopUtils.isAopProxy(adminService));
+        assertTrue(AopUtils.isAopProxy(accountAdminController));
+        assertTrue(AopUtils.isAopProxy(batchService));
     }
 
     @Configuration
@@ -114,18 +113,13 @@ class MethodAuthorizationTest {
         }
 
         @Bean
-        NotificationWriter notificationWriter() {
-            return mock(NotificationWriter.class);
+        AccountBatchService batchService(AccountService accountService) {
+            return new AccountBatchServiceImpl(accountService);
         }
 
         @Bean
-        AdminService adminService(AccountService accountService, NotificationWriter notificationWriter) {
-            return new AdminServiceImpl(accountService, notificationWriter);
-        }
-
-        @Bean
-        AdminController adminController(AccountService accountService, AdminService adminService) {
-            return new AdminController(accountService, adminService);
+        AccountAdminController accountAdminController(AccountService accountService, AccountBatchService batchService) {
+            return new AccountAdminController(accountService, batchService);
         }
     }
 }

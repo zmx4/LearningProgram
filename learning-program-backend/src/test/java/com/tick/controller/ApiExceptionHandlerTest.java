@@ -1,10 +1,10 @@
 package com.tick.controller;
 
 import com.tick.entity.RestBean;
-import com.tick.entity.vo.request.EmailRegisterVO;
 import com.tick.exception.ConflictException;
 import com.tick.exception.NotFoundException;
 import com.tick.exception.TooManyRequestsException;
+import com.tick.identity.web.request.EmailRegisterVO;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;

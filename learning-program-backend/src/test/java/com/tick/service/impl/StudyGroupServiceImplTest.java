@@ -7,14 +7,13 @@ import com.tick.entity.vo.request.StudyGroupJoinVO;
 import com.tick.entity.vo.request.StudyGroupSettingsUpdateVO;
 import com.tick.entity.vo.response.GroupJoinResultVO;
 import com.tick.exception.NotFoundException;
+import com.tick.identity.api.AccountDirectory;
 import com.tick.mapper.GroupMemberVisitMapper;
 import com.tick.mapper.StudyGroupJoinRequestMapper;
 import com.tick.mapper.StudyGroupMapper;
 import com.tick.mapper.StudyGroupMemberMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.notification.api.NotificationWriter;
-import com.tick.service.AccountService;
-import com.tick.service.AvatarService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -40,7 +39,7 @@ class StudyGroupServiceImplTest {
 
     private StudyGroupServiceImpl service() {
         return service(new StudyGroupMemberQuery(
-                memberMapper, mock(AccountService.class), mock(AvatarService.class)));
+                memberMapper, mock(AccountDirectory.class)));
     }
 
     private StudyGroupServiceImpl service(StudyGroupMemberQuery memberQuery) {

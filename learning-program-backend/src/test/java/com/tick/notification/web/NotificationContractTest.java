@@ -1,19 +1,16 @@
 package com.tick.notification.web;
 
+import com.tick.support.ContractDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -26,7 +23,6 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,23 +34,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 从 HTTP 边界验证通知，迁移服务和 Mapper 时不需要修改测试。 */
 @SpringBootTest(properties = "learning.mail.queue.enabled=false")
 @Transactional
+@Import(ContractDatabase.class)
 class NotificationContractTest {
     private static final String BASE = "/api/notifications";
     private static final String SUCCESS = """
             {"code":200,"data":null,"message":"success"}
             """;
     private MockMvc mvc;
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class TestDatabase {
-        @Bean
-        EmbeddedDatabase dataSource() {
-            return new EmbeddedDatabaseBuilder().generateUniqueName(true)
-                    .setType(EmbeddedDatabaseType.H2).setScriptEncoding("UTF-8")
-                    .addScript("classpath:notifications/schema.sql")
-                    .addScript("classpath:notifications/recipients.sql").build();
-        }
-    }
 
     @BeforeEach
     void setUp(@Autowired WebApplicationContext context) {

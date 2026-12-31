@@ -1,6 +1,5 @@
 package com.tick.service.impl;
 
-import com.tick.entity.dto.Account;
 import com.tick.entity.dto.GroupTaskItem;
 import com.tick.entity.dto.GroupTaskProgress;
 import com.tick.entity.dto.StudyGroupMember;
@@ -8,6 +7,8 @@ import com.tick.entity.dto.StudyGroupMessage;
 import com.tick.entity.vo.request.GroupTaskCreateVO;
 import com.tick.entity.vo.request.GroupTaskItemCreateVO;
 import com.tick.entity.vo.response.GroupMessageVO;
+import com.tick.identity.api.AccountDirectory.DisplayAccount;
+import com.tick.identity.api.AccountDirectory;
 import com.tick.mapper.CourseMapper;
 import com.tick.mapper.GroupTaskItemMapper;
 import com.tick.mapper.GroupTaskProgressMapper;
@@ -15,7 +16,6 @@ import com.tick.mapper.LearningResourceMapper;
 import com.tick.mapper.QuestionSetMapper;
 import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.notification.api.NotificationWriter;
-import com.tick.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,7 +39,7 @@ class GroupTaskServiceImplTest {
     private final GroupTaskProgressMapper taskProgressMapper = mock(GroupTaskProgressMapper.class);
     private final CourseMapper courseMapper = mock(CourseMapper.class);
     private final LearningResourceMapper resourceMapper = mock(LearningResourceMapper.class);
-    private final AccountService accountService = mock(AccountService.class);
+    private final AccountDirectory accountDirectory = mock(AccountDirectory.class);
     private final QuestionSetMapper questionSetMapper = mock(QuestionSetMapper.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final NotificationWriter notificationWriter = mock(NotificationWriter.class);
@@ -46,7 +47,7 @@ class GroupTaskServiceImplTest {
 
     private GroupTaskServiceImpl service() {
         return new GroupTaskServiceImpl(memberQuery, messageMapper, taskItemMapper, taskProgressMapper,
-                courseMapper, resourceMapper, questionSetMapper, accountService, completionService,
+                courseMapper, resourceMapper, questionSetMapper, accountDirectory, completionService,
                 eventPublisher, notificationWriter);
     }
 
@@ -67,6 +68,8 @@ class GroupTaskServiceImplTest {
         assertNull(service().postTask(1, 10, new GroupTaskCreateVO()));
         assertNull(service().listTasks(1, 10));
         assertNull(service().taskProgress(1, 10, 5));
+        assertNull(service().memberDetail(1, 10, 2));
+        verifyNoInteractions(accountDirectory);
     }
 
     @Test
@@ -87,8 +90,8 @@ class GroupTaskServiceImplTest {
             message.setId(5);
             return 1;
         });
-        Account owner = new Account(1, "组长", null, null, "user", null);
-        when(accountService.getById(1)).thenReturn(owner);
+        DisplayAccount owner = new DisplayAccount(1, "组长", null);
+        when(accountDirectory.findById(1)).thenReturn(owner);
 
         GroupTaskItemCreateVO item = new GroupTaskItemCreateVO();
         item.setType(GroupTaskItem.TYPE_TEXT);

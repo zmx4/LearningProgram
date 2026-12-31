@@ -2,7 +2,6 @@ package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import com.tick.entity.dto.Account;
 import com.tick.entity.dto.DiscussionComment;
 import com.tick.entity.dto.DiscussionPost;
 import com.tick.entity.vo.request.DiscussionCommentCreateVO;
@@ -12,23 +11,18 @@ import com.tick.entity.vo.response.DiscussionPostPageVO;
 import com.tick.entity.vo.response.DiscussionPostSummaryVO;
 import com.tick.entity.vo.response.DiscussionPostVO;
 import com.tick.exception.NotFoundException;
+import com.tick.identity.api.AccountDirectory;
 import com.tick.mapper.DiscussionCommentMapper;
 import com.tick.mapper.DiscussionPostMapper;
 import com.tick.notification.api.NotificationMessage;
 import com.tick.notification.api.NotificationWriter;
-import com.tick.service.AccountService;
 import com.tick.service.DiscussionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 讨论区服务实现。文章与评论都以 account_id 记录作者，展示时批量换取用户名，避免逐条查库。
@@ -49,14 +43,14 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
     static final String NOTIFICATION_TYPE = "discussion";
 
     private final DiscussionCommentMapper discussionCommentMapper;
-    private final AccountService accountService;
+    private final AccountDirectory accountDirectory;
     private final NotificationWriter notificationWriter;
 
     public DiscussionServiceImpl(DiscussionCommentMapper discussionCommentMapper,
-                                 AccountService accountService,
+                                 AccountDirectory accountDirectory,
                                  NotificationWriter notificationWriter) {
         this.discussionCommentMapper = discussionCommentMapper;
-        this.accountService = accountService;
+        this.accountDirectory = accountDirectory;
         this.notificationWriter = notificationWriter;
     }
 
@@ -71,7 +65,7 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
                 ? List.of()
                 : baseMapper.selectPageByCreatedDesc(offset, safeSize);
 
-        Map<Integer, String> names = authorNames(posts.stream().map(DiscussionPost::getAccountId).toList());
+        Map<Integer, String> names = accountDirectory.usernames(posts.stream().map(DiscussionPost::getAccountId).toList());
         List<DiscussionPostSummaryVO> items = posts.stream()
                 .map(post -> new DiscussionPostSummaryVO(
                         post.getId(),
@@ -140,7 +134,7 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
                         .eq("post_id", postId)
                         .orderByAsc("created_at")
                         .orderByAsc("id"));
-        Map<Integer, String> names = authorNames(comments.stream().map(DiscussionComment::getAccountId).toList());
+        Map<Integer, String> names = accountDirectory.usernames(comments.stream().map(DiscussionComment::getAccountId).toList());
         return comments.stream()
                 .map(comment -> new DiscussionCommentVO(
                         comment.getId(),
@@ -175,7 +169,7 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
         update().eq("id", post.getId()).setSql("comment_count = comment_count + 1").update();
         notifyPostAuthor(accountId, post, content);
 
-        Map<Integer, String> names = authorNames(List.of(accountId));
+        Map<Integer, String> names = accountDirectory.usernames(List.of(accountId));
         return new DiscussionCommentVO(comment.getId(), comment.getPostId(), comment.getAccountId(),
                 names.getOrDefault(accountId, ""), comment.getContent(), comment.getCreatedAt());
     }
@@ -201,7 +195,7 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
         if (commenterId == null || commenterId.equals(post.getAccountId())) {
             return;
         }
-        String commenterName = authorNames(List.of(commenterId)).getOrDefault(commenterId, "某位同学");
+        String commenterName = accountDirectory.usernames(List.of(commenterId)).getOrDefault(commenterId, "某位同学");
         notificationWriter.send(post.getAccountId(), new NotificationMessage(NOTIFICATION_TITLE,
                 commentNotification(commenterName, post.getTitle(), commentContent),
                 "/discussions/" + post.getId(), NOTIFICATION_TYPE));
@@ -226,7 +220,7 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
     }
 
     private DiscussionPostVO toPostVO(DiscussionPost post) {
-        Map<Integer, String> names = authorNames(List.of(post.getAccountId()));
+        Map<Integer, String> names = accountDirectory.usernames(List.of(post.getAccountId()));
         return new DiscussionPostVO(
                 post.getId(),
                 post.getTitle(),
@@ -245,19 +239,6 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionPostMapper, Dis
         if (accountId.equals(ownerId)) {
             return false;
         }
-        Account account = accountService.getById(accountId);
-        return account == null || !"admin".equals(account.getRole());
-    }
-
-    private Map<Integer, String> authorNames(Collection<Integer> accountIds) {
-        Set<Integer> ids = accountIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        Map<Integer, String> names = new HashMap<>();
-        for (Account account : accountService.listByIds(ids)) {
-            names.put(account.getId(), account.getUsername());
-        }
-        return names;
+        return !accountDirectory.isAdmin(accountId);
     }
 }

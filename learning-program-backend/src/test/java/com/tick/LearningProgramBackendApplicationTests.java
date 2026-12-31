@@ -1,8 +1,8 @@
 package com.tick;
 
-import com.tick.controller.AdminController;
 import com.tick.controller.StudyGroupController;
-import com.tick.service.AccountService;
+import com.tick.identity.internal.AccountService;
+import com.tick.identity.web.AccountAdminController;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +30,7 @@ class LearningProgramBackendApplicationTests {
 
     @Test
     void auditedControllersAreProxied() {
-        assertTrue(AopUtils.isAopProxy(applicationContext.getBean(AdminController.class)));
+        assertTrue(AopUtils.isAopProxy(applicationContext.getBean(AccountAdminController.class)));
         assertTrue(AopUtils.isAopProxy(applicationContext.getBean(StudyGroupController.class)));
     }
 

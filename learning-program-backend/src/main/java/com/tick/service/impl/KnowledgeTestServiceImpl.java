@@ -1,6 +1,7 @@
 package com.tick.service.impl;
 
 import com.alibaba.fastjson2.JSON;
+import com.tick.contracts.LearningActivityRecorded;
 import com.tick.entity.dto.KnowledgeTestAnswer;
 import com.tick.entity.dto.QuestionSet;
 import com.tick.entity.dto.TestCategory;
@@ -9,7 +10,6 @@ import com.tick.entity.dto.TestRecord;
 import com.tick.entity.dto.TestType;
 import com.tick.entity.vo.request.KnowledgeTestResultVO;
 import com.tick.entity.vo.response.KnowledgeTestRecordVO;
-import com.tick.event.GroupLearningActivityEvent;
 import com.tick.mapper.QuestionSetMapper;
 import com.tick.service.KnowledgeTestService;
 import com.tick.service.TestTypeService;
@@ -81,7 +81,7 @@ public class KnowledgeTestServiceImpl extends BaseTestService implements Knowled
         record.setTypeName(type == null ? "题集：" + set.getTitle() : type.getName());
         record.setDetail(toDetailJson(vo.getDetail()));
         save(record);
-        eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
+        eventPublisher.publishEvent(new LearningActivityRecorded(accountId));
         return toVO(record);
     }
 

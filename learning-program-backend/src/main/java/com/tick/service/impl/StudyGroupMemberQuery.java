@@ -1,19 +1,16 @@
 package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.tick.entity.dto.Account;
 import com.tick.entity.dto.StudyGroupMember;
+import com.tick.identity.api.AccountDirectory.DisplayAccount;
+import com.tick.identity.api.AccountDirectory;
 import com.tick.mapper.StudyGroupMemberMapper;
-import com.tick.service.AccountService;
-import com.tick.service.AvatarService;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -22,14 +19,11 @@ import java.util.stream.Collectors;
 @Component
 public class StudyGroupMemberQuery {
     private final StudyGroupMemberMapper memberMapper;
-    private final AccountService accountService;
-    private final AvatarService avatarService;
+    private final AccountDirectory accountDirectory;
 
-    public StudyGroupMemberQuery(StudyGroupMemberMapper memberMapper, AccountService accountService,
-                                 AvatarService avatarService) {
+    public StudyGroupMemberQuery(StudyGroupMemberMapper memberMapper, AccountDirectory accountDirectory) {
         this.memberMapper = memberMapper;
-        this.accountService = accountService;
-        this.avatarService = avatarService;
+        this.accountDirectory = accountDirectory;
     }
 
     public StudyGroupMember membership(Integer groupId, Integer accountId) {
@@ -76,23 +70,10 @@ public class StudyGroupMemberQuery {
     }
 
     public Map<Integer, String> usernames(Collection<Integer> accountIds) {
-        return accounts(accountIds).entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getUsername()));
+        return accountDirectory.usernames(accountIds);
     }
 
-    public Map<Integer, Account> accounts(Collection<Integer> accountIds) {
-        Set<Integer> ids = accountIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        Map<Integer, Account> accounts = new HashMap<>();
-        for (Account account : accountService.listByIds(ids)) {
-            accounts.put(account.getId(), account);
-        }
-        return accounts;
-    }
-
-    public String avatar(Account account) {
-        return account != null && avatarService.enabled() ? account.getAvatar() : null;
+    public Map<Integer, DisplayAccount> accounts(Collection<Integer> accountIds) {
+        return accountDirectory.findByIds(accountIds);
     }
 }

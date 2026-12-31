@@ -1,7 +1,7 @@
 package com.tick.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.tick.entity.dto.Account;
+import com.tick.contracts.LearningActivityRecorded;
 import com.tick.entity.dto.Course;
 import com.tick.entity.dto.GroupTaskItem;
 import com.tick.entity.dto.GroupTaskProgress;
@@ -17,8 +17,9 @@ import com.tick.entity.vo.response.GroupTaskItemVO;
 import com.tick.entity.vo.response.GroupTaskProgressVO;
 import com.tick.entity.vo.response.GroupTaskVO;
 import com.tick.entity.vo.response.MemberTaskProgressVO;
-import com.tick.event.GroupLearningActivityEvent;
-import com.tick.event.GroupTaskPublishedEvent;
+import com.tick.group.internal.event.GroupTaskPublishedEvent;
+import com.tick.identity.api.AccountDirectory.DisplayAccount;
+import com.tick.identity.api.AccountDirectory;
 import com.tick.mapper.CourseMapper;
 import com.tick.mapper.GroupTaskItemMapper;
 import com.tick.mapper.GroupTaskProgressMapper;
@@ -28,7 +29,6 @@ import com.tick.mapper.StudyGroupMessageMapper;
 import com.tick.monitor.Monitored;
 import com.tick.notification.api.NotificationMessage;
 import com.tick.notification.api.NotificationWriter;
-import com.tick.service.AccountService;
 import com.tick.service.GroupTaskService;
 import com.tick.service.impl.group.GroupTaskCompletionContext;
 import com.tick.service.impl.group.GroupTaskItemState;
@@ -67,7 +67,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
     private final CourseMapper courseMapper;
     private final LearningResourceMapper resourceMapper;
     private final QuestionSetMapper questionSetMapper;
-    private final AccountService accountService;
+    private final AccountDirectory accountDirectory;
     private final GroupTaskCompletionService completionService;
     private final ApplicationEventPublisher eventPublisher;
     private final NotificationWriter notificationWriter;
@@ -79,7 +79,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                                 CourseMapper courseMapper,
                                 LearningResourceMapper resourceMapper,
                                 QuestionSetMapper questionSetMapper,
-                                AccountService accountService,
+                                AccountDirectory accountDirectory,
                                 GroupTaskCompletionService completionService,
                                 ApplicationEventPublisher eventPublisher,
                                 NotificationWriter notificationWriter) {
@@ -90,7 +90,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         this.courseMapper = courseMapper;
         this.resourceMapper = resourceMapper;
         this.questionSetMapper = questionSetMapper;
-        this.accountService = accountService;
+        this.accountDirectory = accountDirectory;
         this.completionService = completionService;
         this.eventPublisher = eventPublisher;
         this.notificationWriter = notificationWriter;
@@ -126,7 +126,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         }
         notifyTaskPublished(groupId, accountId, title);
         eventPublisher.publishEvent(new GroupTaskPublishedEvent(groupId, message.getId()));
-        Account account = accountService.getById(accountId);
+        DisplayAccount account = accountDirectory.findById(accountId);
         return toMessageVO(message, account, self.getRole());
     }
 
@@ -180,12 +180,12 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                 // 并发重复标记，唯一键兜底，幂等处理
             }
         }
-        eventPublisher.publishEvent(new GroupLearningActivityEvent(accountId));
+        eventPublisher.publishEvent(new LearningActivityRecorded(accountId));
         List<StudyGroupMember> members = memberQuery.membersOf(groupId);
         GroupTaskCompletionContext ctx = completionService.loadContext(groupId, List.of(task), members);
-        Account publisher = accountService.getById(task.getAccountId());
+        DisplayAccount publisher = accountDirectory.findById(task.getAccountId());
         return toTaskVO(task, accountId, members, ctx,
-                publisher == null ? null : publisher.getUsername());
+                publisher == null ? null : publisher.username());
     }
 
     @Override
@@ -234,7 +234,7 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         if (target == null) {
             return null;
         }
-        Account account = accountService.getById(memberAccountId);
+        AccountDirectory.MemberProfile account = accountDirectory.memberProfile(memberAccountId);
         List<StudyGroupMessage> tasks = taskMessages(groupId);
         List<StudyGroupMember> members = memberQuery.membersOf(groupId);
         GroupTaskCompletionContext ctx = tasks.isEmpty()
@@ -262,10 +262,10 @@ public class GroupTaskServiceImpl implements GroupTaskService {
                 })
                 .toList();
         return new GroupMemberDetailVO(memberAccountId,
-                account == null ? null : account.getUsername(),
-                account == null ? null : account.getEmail(),
-                account == null ? null : account.getBio(),
-                target.getRole(), target.getJoinedAt(), taskStatuses, memberQuery.avatar(account));
+                account == null ? null : account.username(),
+                account == null ? null : account.email(),
+                account == null ? null : account.bio(),
+                target.getRole(), target.getJoinedAt(), taskStatuses, account == null ? null : account.avatar());
     }
 
     private void notifyTaskPublished(Integer groupId, Integer publisherId, String title) {
@@ -463,16 +463,16 @@ public class GroupTaskServiceImpl implements GroupTaskService {
         return trimmed;
     }
 
-    private GroupMessageVO toMessageVO(StudyGroupMessage message, Account account, String role) {
+    private GroupMessageVO toMessageVO(StudyGroupMessage message, DisplayAccount account, String role) {
         return new GroupMessageVO(
                 message.getId(),
                 message.getAccountId(),
-                account == null ? null : account.getUsername(),
+                account == null ? null : account.username(),
                 role,
                 message.getType(),
                 message.getTitle(),
                 message.getContent(),
                 message.getCreatedAt(),
-                memberQuery.avatar(account));
+                account == null ? null : account.avatar());
     }
 }
